@@ -9,7 +9,10 @@ import {
   makeBigDecimalSchema,
   makeDateTimeUtcSchema,
   makeDateTimeZonedSchema,
+  regularExpression,
   validateNumbers,
+  validateRegExpCoverage,
+  validateRegExpValues,
   validateSchemaValues,
   validateStrings,
   validateTrees,
@@ -18,7 +21,10 @@ import {
 
 const seed = 42
 const recursiveSeed = 188
+const regExpShrinkSeed = 0
 const namedTimeZones = ["UTC", "Europe/London", "America/New_York", "Asia/Tokyo", "Australia/Sydney"] as const
+
+const makeRegExpArbitrary = () => FastCheck.stringMatching(regularExpression)
 
 interface FlatMapValue {
   readonly length: number
@@ -92,6 +98,32 @@ export const constrainedStringSample128 = () => {
   return {
     run: () => FastCheck.sample(arbitrary, { numRuns: 128, seed }),
     validate: validateStrings(128)
+  }
+}
+
+export const coldRegExpFirstSample = () => ({
+  run: () => FastCheck.sample(makeRegExpArbitrary(), { numRuns: 1, seed }),
+  validate: validateRegExpValues(1)
+})
+
+export const regExpSample64 = () => {
+  const arbitrary = makeRegExpArbitrary()
+  return {
+    run: () => FastCheck.sample(arbitrary, { numRuns: 64, seed }),
+    validate: validateRegExpCoverage
+  }
+}
+
+export const regExpCheckFalsifyAndShrink = () => {
+  const property = FastCheck.property(makeRegExpArbitrary(), () => false)
+  return {
+    run: () => FastCheck.check(property, { numRuns: 1, seed: regExpShrinkSeed }),
+    validate: (result: FastCheck.RunDetails<[string]>) => {
+      assert.equal(result.failed, true)
+      if (!result.failed) return
+      validateRegExpValues(1)(result.counterexample)
+      assert.equal(result.numShrinks > 0, true)
+    }
   }
 }
 

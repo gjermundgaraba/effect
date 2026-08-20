@@ -10,9 +10,13 @@ import {
   makeDateTimeUtcSchema,
   makeDateTimeZonedSchema,
   makeRareFilterSchema,
+  makeRegExpSchema,
   makeTreeSchema,
   makeUniqueArraySchema,
+  regularExpression,
   validateNumbers,
+  validateRegExpCoverage,
+  validateRegExpValues,
   validateSchemaValues,
   validateStrings,
   validateTrees,
@@ -21,6 +25,7 @@ import {
 
 const seed = 42
 const recursiveSeed = 188
+const regExpShrinkSeed = 0
 const size = 10
 
 interface FlatMapValue {
@@ -61,6 +66,47 @@ export const constrainedStringSample128 = () => {
   return {
     run: () => Effect.runSync(program),
     validate: validateStrings(128)
+  }
+}
+
+export const coldRegExpFirstSample = () => ({
+  run: () =>
+    Effect.runSync(
+      Arbitrary.sampleEffect(Arbitrary.schema(makeRegExpSchema()), {
+        count: 1,
+        maxDiscards: 0,
+        seed,
+        size: 48
+      })
+    ),
+  validate: validateRegExpValues(1)
+})
+
+export const regExpSample64 = () => {
+  const arbitrary = Arbitrary.schema(makeRegExpSchema())
+  const program = Arbitrary.sampleEffect(arbitrary, { count: 64, maxDiscards: 0, seed, size: 48 })
+  return {
+    run: () => Effect.runSync(program),
+    validate: validateRegExpCoverage
+  }
+}
+
+export const regExpCheckFalsifyAndShrink = () => {
+  const arbitrary = Arbitrary.schema(makeRegExpSchema())
+  const program = Arbitrary.checkEffect(arbitrary, () => false, {
+    runs: 1,
+    maxDiscards: 0,
+    seed: regExpShrinkSeed,
+    size: 48
+  })
+  return {
+    run: () => Effect.runSync(program),
+    validate: (result: Arbitrary.CheckResult<string, never>) => {
+      assert.equal(result._tag, "Falsified")
+      if (result._tag !== "Falsified") return
+      validateRegExpValues(2)([result.initialInput, result.shrunkInput])
+      assert.equal(result.shrinks > 0, true)
+    }
   }
 }
 

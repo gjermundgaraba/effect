@@ -21,6 +21,10 @@ export const makeTreeSchema = (): Schema.Codec<Tree> => {
 
 export const makeConstrainedStringSchema = () => Schema.String.check(Schema.isMinLength(32), Schema.isMaxLength(32))
 
+export const regularExpression = /^(?:a|[B-D]{2}|[0-9]{3}){16}$/
+
+export const makeRegExpSchema = () => Schema.String.check(Schema.isPattern(regularExpression))
+
 export const makeRareFilterSchema = () =>
   Schema.Int.check(
     Schema.isBetween({ minimum: 0, maximum: 255 }),
@@ -72,6 +76,24 @@ export const validateStrings = (count: number) => (values: unknown) => {
   assert.ok(Array.isArray(values))
   assert.equal(values.length, count)
   assert.equal(values.every((value) => typeof value === "string" && value.length === 32), true)
+}
+
+export const validateRegExpValues = (count: number) => (values: unknown) => {
+  assert.ok(Array.isArray(values))
+  assert.equal(values.length, count)
+  assert.equal(
+    values.every((value) => typeof value === "string" && regularExpression.test(value)),
+    true
+  )
+}
+
+export const validateRegExpCoverage = (values: unknown) => {
+  validateRegExpValues(64)(values)
+  assert.ok(Array.isArray(values))
+  assert.ok(new Set(values.map((value) => value.length)).size > 1)
+  assert.equal(values.some((value) => value.includes("a")), true)
+  assert.equal(values.some((value) => /[B-D]{2}/.test(value)), true)
+  assert.equal(values.some((value) => /[0-9]{3}/.test(value)), true)
 }
 
 export const validateNumbers = (count: number) => (values: unknown) => {

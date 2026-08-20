@@ -13,6 +13,8 @@ interface Literal {
 interface Character {
   readonly _tag: "Character"
   readonly intervals: ReadonlyArray<Interval>
+  readonly preferred: readonly [ReadonlyArray<number>, ReadonlyArray<number>]
+  readonly counts: readonly [number, number]
 }
 
 interface Concatenation {
@@ -91,8 +93,25 @@ const preferredCodePoints = [
   0x1f600
 ]
 
+function characterMetadata(intervals: ReadonlyArray<Interval>, length: number) {
+  return {
+    preferred: preferredCodePoints.filter((codePoint) =>
+      codePointLength(codePoint) === length && codePointInIntervals(codePoint, intervals)
+    ),
+    count: intervals.reduce((count, interval) => count + countCodePoints(interval, length), 0)
+  }
+}
+
 function character(intervals: ReadonlyArray<Interval>): Character {
-  return { _tag: "Character", intervals: normalizeIntervals(intervals) }
+  const normalized = normalizeIntervals(intervals)
+  const one = characterMetadata(normalized, 1)
+  const two = characterMetadata(normalized, 2)
+  return {
+    _tag: "Character",
+    intervals: normalized,
+    preferred: [one.preferred, two.preferred],
+    counts: [one.count, two.count]
+  }
 }
 
 function literal(value: string): Literal {
@@ -216,14 +235,11 @@ function codePointAtOffset(interval: Interval, length: number, offset: number): 
 }
 
 function generateCharacter(node: Character, length: number, state: Model.GenerationState): string | undefined {
-  const preferred = preferredCodePoints.filter((codePoint) =>
-    codePointLength(codePoint) === length && codePointInIntervals(codePoint, node.intervals)
-  )
+  const preferred = node.preferred[length - 1]
   if (preferred.length > 0 && Model.randomInt(state, 1, state.biasFactor) === 1) {
     return globalThis.String.fromCodePoint(preferred[Model.randomIndex(state, preferred.length)])
   }
-  let count = 0
-  for (const interval of node.intervals) count += countCodePoints(interval, length)
+  const count = node.counts[length - 1]
   if (count === 0) return undefined
   let offset = Model.randomInt(state, 0, count - 1)
   for (const interval of node.intervals) {
@@ -235,9 +251,7 @@ function generateCharacter(node: Character, length: number, state: Model.Generat
 }
 
 function canonicalCharacter(node: Character, length: number): string | undefined {
-  const preferred = preferredCodePoints.find((codePoint) =>
-    codePointLength(codePoint) === length && codePointInIntervals(codePoint, node.intervals)
-  )
+  const preferred = node.preferred[length - 1][0]
   if (preferred !== undefined) return globalThis.String.fromCodePoint(preferred)
   for (const interval of node.intervals) {
     if (countCodePoints(interval, length) > 0) {
@@ -602,19 +616,38 @@ function possibleLengths(node: Node, limit: number, cache: LengthCache): Lengths
   return out
 }
 
+function sequenceSuffixLengths(
+  nodes: ReadonlyArray<Node>,
+  length: number,
+  cache: LengthCache
+): ReadonlyArray<Lengths> {
+  const out = new Array<Lengths>(nodes.length + 1)
+  const terminal = emptyLengths(length)
+  terminal[0] = true
+  out[nodes.length] = terminal
+  for (let index = nodes.length - 1; index >= 0; index--) {
+    out[index] = concatenateLengths(
+      possibleLengths(nodes[index], length, cache),
+      out[index + 1],
+      length
+    )
+  }
+  return out
+}
+
 function generateSequence(
   nodes: ReadonlyArray<Node>,
   length: number,
   state: Model.GenerationState,
   cache: LengthCache
 ): string | undefined {
+  const suffixLengths = sequenceSuffixLengths(nodes, length, cache)
   let remaining = length
   let out = ""
   for (let index = 0; index < nodes.length; index++) {
     const node = nodes[index]
-    const tail = concatenation(nodes.slice(index + 1))
     const nodeLengths = possibleLengths(node, remaining, cache)
-    const tailLengths = possibleLengths(tail, remaining, cache)
+    const tailLengths = suffixLengths[index + 1]
     const candidates: Array<number> = []
     for (let nodeLength = 0; nodeLength <= remaining; nodeLength++) {
       if (nodeLengths[nodeLength] && tailLengths[remaining - nodeLength]) candidates.push(nodeLength)
@@ -677,13 +710,13 @@ function generateExact(
 }
 
 function canonicalSequence(nodes: ReadonlyArray<Node>, length: number, cache: LengthCache): string | undefined {
+  const suffixLengths = sequenceSuffixLengths(nodes, length, cache)
   let remaining = length
   let out = ""
   for (let index = 0; index < nodes.length; index++) {
     const node = nodes[index]
-    const tail = concatenation(nodes.slice(index + 1))
     const nodeLengths = possibleLengths(node, remaining, cache)
-    const tailLengths = possibleLengths(tail, remaining, cache)
+    const tailLengths = suffixLengths[index + 1]
     let nodeLength = 0
     while (nodeLength <= remaining && !(nodeLengths[nodeLength] && tailLengths[remaining - nodeLength])) nodeLength++
     if (nodeLength > remaining) return undefined
@@ -720,9 +753,9 @@ function structuralShrinks(
   node: Node,
   regExp: globalThis.RegExp,
   value: string,
-  minimumLength: number
+  minimumLength: number,
+  cache: LengthCache
 ): ReadonlyArray<string> {
-  const cache: LengthCache = new Map()
   const lengths = possibleLengths(node, value.length, cache)
   const smaller: Array<number> = []
   for (let length = minimumLength; length < value.length; length++) {
@@ -801,10 +834,10 @@ export function compile(pattern: Pattern): Compiled | undefined {
   const node = addUnanchoredSurroundings(restricted, source, flags)
   const regExp = new globalThis.RegExp(source, flags)
   const minimum = minimumLength(node)
+  const cache: LengthCache = new Map()
   return {
     minimumLength: minimum,
     generate: (state, minimumLength, maximumLength) => {
-      const cache: LengthCache = new Map()
       const lengths = possibleLengths(node, maximumLength, cache)
       const candidates: Array<number> = []
       for (let length = minimumLength; length <= maximumLength; length++) {
@@ -815,6 +848,6 @@ export function compile(pattern: Pattern): Compiled | undefined {
       const value = generateExact(node, candidates[offset], state, cache)
       return value !== undefined && test(regExp, value) ? value : undefined
     },
-    shrink: (value, minimumLength) => structuralShrinks(node, regExp, value, minimumLength)
+    shrink: (value, minimumLength) => structuralShrinks(node, regExp, value, minimumLength, cache)
   }
 }

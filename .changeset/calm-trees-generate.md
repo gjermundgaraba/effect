@@ -43,6 +43,10 @@ arbitraries and the `fastCheck` options object are no longer supported. As with 
 exceptions, defects, and typed failures from a property are shrinkable falsifications; Effect interruption remains an
 interruption.
 
+Optimize constructive regular-expression generation by caching feasible lengths on the compiled pattern, computing
+sequence-suffix feasibility once, and precomputing character-class metadata. Seeded generation, shrinking, and replay
+remain unchanged.
+
 Optimize `BigDecimal.Order` and `BigDecimal.Equivalence` with a shared hybrid comparator. Ordinary scale differences
 use cached, bounded coefficient alignment, while large differences are compared without materializing their decimal
 zeroes. `BigDecimal.make` now rejects scales that are not safe integers.
@@ -50,8 +54,8 @@ zeroes. `BigDecimal.make` now rejects scales that are not safe integers.
 Before its removal, the materialized fast-check bridge fixture
 `schema-toArbitrary-materialized-fast-check.ts` measured 79.00 KB minified and gzipped.
 
-Representative five-round runtime measurements against corresponding hand-written fast-check 4.9.0 arbitraries are
-shown below. Values are median latency on Node 24.12.0 and Apple M3; lower is better. Both implementations validate the
+Representative runtime measurements against corresponding hand-written fast-check 4.9.0 arbitraries are shown below.
+Values are median latency on Node 24.12.0 and Apple M3; lower is better. Both implementations validate the
 same output domains, although their generation distributions are not identical. Native speedup is fast-check latency
 divided by Native latency, so higher is better.
 
@@ -59,6 +63,9 @@ divided by Native latency, so higher is better.
 | ----------------------------------- | ---------: | ------: | -------------: |
 | 32 recursive samples                |     150 µs |  104 µs |          1.45x |
 | 128 constrained strings             |     742 µs | 49.7 µs |         14.86x |
+| RegExp derivation and first sample   |    13.4 ms | 30.8 µs |        429.02x |
+| 64 RegExp strings                    |     595 µs |  919 µs |          0.64x |
+| RegExp failure and shrinking        |     168 µs | 88.2 µs |          1.91x |
 | 128 bounded numbers                 |    68.9 µs | 21.8 µs |          3.18x |
 | 128 `Uint8Array` samples            |    98.3 µs | 74.4 µs |          1.32x |
 | 128 `BigDecimal` samples            |    66.6 µs | 56.3 µs |          1.18x |

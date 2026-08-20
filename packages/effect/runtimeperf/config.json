@@ -57,6 +57,38 @@
               "size": 128
             },
             {
+              "name": "cold-regexp-first-sample-native",
+              "export": "coldRegExpFirstSample",
+              "scenario": "arbitrary-cold-regexp-first-sample",
+              "operation": "derive-and-sample-pattern",
+              "path": "cold",
+              "astTags": [
+                "String"
+              ],
+              "size": 1
+            },
+            {
+              "name": "regexp-sample-64-native",
+              "export": "regExpSample64",
+              "scenario": "arbitrary-regexp-sample-64",
+              "operation": "sample-pattern",
+              "astTags": [
+                "String"
+              ],
+              "size": 64
+            },
+            {
+              "name": "regexp-check-falsify-shrink-native",
+              "export": "regExpCheckFalsifyAndShrink",
+              "scenario": "arbitrary-regexp-check-falsify-shrink",
+              "operation": "check-pattern-and-shrink",
+              "path": "failure",
+              "astTags": [
+                "String"
+              ],
+              "size": 1
+            },
+            {
               "name": "bounded-number-sample-128-native",
               "export": "boundedNumberSample128",
               "scenario": "arbitrary-bounded-number-sample-128",
@@ -354,6 +386,29 @@
               "scenario": "arbitrary-constrained-string-sample-128",
               "operation": "sample",
               "size": 128
+            },
+            {
+              "name": "cold-regexp-first-sample-fast-check-v4",
+              "export": "coldRegExpFirstSample",
+              "scenario": "arbitrary-cold-regexp-first-sample",
+              "operation": "derive-and-sample-pattern",
+              "path": "cold",
+              "size": 1
+            },
+            {
+              "name": "regexp-sample-64-fast-check-v4",
+              "export": "regExpSample64",
+              "scenario": "arbitrary-regexp-sample-64",
+              "operation": "sample-pattern",
+              "size": 64
+            },
+            {
+              "name": "regexp-check-falsify-shrink-fast-check-v4",
+              "export": "regExpCheckFalsifyAndShrink",
+              "scenario": "arbitrary-regexp-check-falsify-shrink",
+              "operation": "check-pattern-and-shrink",
+              "path": "failure",
+              "size": 1
             },
             {
               "name": "bounded-number-sample-128-fast-check-v4",

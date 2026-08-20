@@ -90,6 +90,24 @@ describe("Arbitrary", () => {
         }
       }))
 
+    it.effect("covers feasible regular-expression alternatives under a length bound", () =>
+      Effect.gen(function*() {
+        const pattern = /^(?:a|[B-D]{2}|[0-9]{3}){16}$/
+        const schema = Schema.String.check(Schema.isPattern(pattern), Schema.isMaxLength(32))
+        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(schema), {
+          count: 64,
+          maxDiscards: 0,
+          seed: 42,
+          size: 32
+        })
+
+        assert.isTrue(values.every(Schema.is(schema)))
+        assert.isAbove(new Set(values.map((value) => value.length)).size, 1)
+        assert.isTrue(values.some((value) => value.includes("a")))
+        assert.isTrue(values.some((value) => /[B-D]{2}/.test(value)))
+        assert.isTrue(values.some((value) => /[0-9]{3}/.test(value)))
+      }))
+
     it.effect("honors dot-all and sticky regular-expression flags", () =>
       Effect.gen(function*() {
         const dotAll = Schema.String.check(Schema.isPattern(/^.$/s))

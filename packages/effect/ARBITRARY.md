@@ -487,6 +487,9 @@ size even when the public types remain unchanged.
   predicate. One supported candidate is selected uniformly for each attempt; failure to generate within the active
   length constraints discards that attempt. Unsupported patterns remain filters rather than making the whole Schema
   unsupported.
+- Compiled patterns cache feasible UTF-16 lengths up to the largest requested bound. Sequence generation computes
+  suffix feasibility once, and character classes precompute their preferred code points and cardinalities. The same
+  metadata is reused by structural shrinking without changing the generated language.
 
 ### Declarations
 

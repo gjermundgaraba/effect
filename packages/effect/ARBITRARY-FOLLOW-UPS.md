@@ -23,22 +23,17 @@ The runtime suite measures throughput but does not establish output quality. Aud
 frequency, collision and discard rates, entropy, and the quality of shrunk failures across representative Schema
 families.
 
-RegExp needs permanent coverage in particular: its constructive compiler is substantial, but its derivation,
-generation, and shrinking costs are not protected by the current runtime matrix.
-
 ### Work
 
 1. Define deterministic quality probes for numbers, strings, unions, optional properties, recursive Schemas, and
    unique collections.
 2. Separate correctness invariants from distribution characteristics that are intentionally non-contractual.
-3. Add permanent RegExp scenarios for cold derivation, warm generation, and falsification with shrinking.
-4. Change a generation algorithm only when a probe demonstrates a concrete quality or performance defect.
+3. Change a generation algorithm only when a probe demonstrates a concrete quality or performance defect.
 
 ### Exit gate
 
 - every probe states the property it measures and why that property matters;
 - permanent tests avoid freezing incidental exact frequencies or seed sequences;
-- RegExp generation validates every output and exercises constructive zero-discard paths;
 - runtime scenarios distinguish cold derivation from warm generation and shrinking;
 - any resulting production change passes the focused tests, package checks, runtime matrix, and bundle comparison.
 

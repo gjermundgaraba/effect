@@ -89,9 +89,10 @@ adapters.
 The `arbitrary` suite compares the native public API with direct fast-check v4 arbitraries in separate processes. It
 measures derivation through the first recursive sample, steady-state recursive
 sampling, fixed-length string generation to exercise constraint pushdown,
-bounded Number generation, direct Uint8Array generation, a rare residual filter, a fixed-length unique array, literal
-sampling as a runner baseline, and the public `map`, `filter`, `filterMap`, and `all` combinators for tuples and records.
-It also measures a filtered failure with rejected shrink candidates, dependent `flatMap` sampling, shrinking, replay, a
+bounded Number generation, direct Uint8Array generation, a rare residual filter, a fixed-length unique array, and a
+mixed regular expression through cold derivation, warm generation, and shrinking. It also covers literal sampling as
+a runner baseline and the public `map`, `filter`, `filterMap`, and `all` combinators for tuples and records. The failure
+paths include a filtered failure with rejected shrink candidates, dependent `flatMap` sampling, shrinking, replay, a
 passing property, a failure that shrinks from `1000` to `1`, and replay of that failure. The
 recursive distributions are implementation-defined, so the fixtures use
 implementation-specific size settings and validate a comparable total node
@@ -101,6 +102,10 @@ while the fast-check fixture uses its 64-bit `double`. Replay is an
 end-to-end public API comparison, but the work is not identical: native replay
 verifies the original failure and its full shrink path, while fast-check can
 start directly from its recorded path.
+
+The regular-expression fixtures validate the same language, and both fixed-seed warm fixtures must reach multiple
+lengths and every alternative family. Their exact distributions remain implementation-defined, so cross-library
+timings are diagnostic while base/head comparisons protect the cost of each implementation's established behavior.
 
 An impossible Schema filter is deliberately not a cross-engine timing case.
 The native runner reports bounded exhaustion, while a direct fast-check arbitrary
