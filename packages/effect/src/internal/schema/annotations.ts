@@ -70,8 +70,7 @@ export const annotationExcludedKeys = new Set([
   SENTINELS_ANNOTATION_KEY,
   STRUCTURAL_ANNOTATION_KEY,
   "representation",
-  "arbitrary",
-  "toArbitrary",
+  "arbitraryConstraint",
   "brands",
   "toJsonSchema",
   "toCode",
@@ -80,5 +79,6 @@ export const annotationExcludedKeys = new Set([
   "toCodec",
   "toCodecJson",
   "toCodecStringTree",
-  "toCodecIso"
+  "toCodecIso",
+  "toCodecArbitrary"
 ])

@@ -70,275 +70,6 @@ describe("Arbitrary", () => {
         assert.isTrue(first.every((value) => value.length === 8))
       }))
 
-    it.effect("uses a Schema-local arbitrary inside a containing Struct", () =>
-      Effect.gen(function*() {
-        const names = Arbitrary.schema(Schema.Literals(["Ada Lovelace", "Grace Hopper"]))
-        const Name = Schema.NonEmptyString.annotate({ arbitrary: () => names })
-        const Person = Schema.Struct({ name: Name, age: Schema.Int })
-
-        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(Person), {
-          count: 100,
-          maxDiscards: 0,
-          seed: "schema-local-arbitrary"
-        })
-
-        assert.isTrue(values.every(Schema.is(Person)))
-        assert.isTrue(values.every((person) => person.name === "Ada Lovelace" || person.name === "Grace Hopper"))
-      }))
-
-    it.effect("applies checks once to roots from a Schema-local arbitrary", () =>
-      Effect.gen(function*() {
-        let checks = 0
-        let factories = 0
-        const schema = Schema.Int.check(Schema.makeFilter((value) => {
-          checks++
-          return value === 100
-        })).annotate({
-          arbitrary: () => {
-            factories++
-            return Arbitrary.schema(Schema.Literal(100))
-          }
-        })
-        const arbitrary = Arbitrary.schema(schema)
-        assert.strictEqual(factories, 1)
-        const values = yield* Arbitrary.sampleEffect(arbitrary, {
-          count: 1,
-          maxDiscards: 0,
-          seed: "schema-local-check-once"
-        })
-
-        assert.deepStrictEqual(values, [100])
-        assert.strictEqual(checks, 1)
-        assert.strictEqual(factories, 1)
-      }))
-
-    it.effect("promotes valid shrink descendants and replays a Schema-local arbitrary", () =>
-      Effect.gen(function*() {
-        const replacement = Arbitrary.schema(
-          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))
-        )
-        const schema = Schema.Int.check(
-          Schema.makeFilter((value) => value === 100 || value === 26)
-        ).annotate({ arbitrary: () => replacement })
-        const arbitrary = Arbitrary.schema(schema)
-        const result = yield* Arbitrary.checkEffect(arbitrary, () => false, {
-          runs: 1,
-          maxDiscards: 0,
-          seed: 47,
-          size: 10
-        })
-
-        assert.strictEqual(result._tag, "Falsified")
-        if (result._tag === "Falsified") {
-          assert.strictEqual(result.initialInput, 100)
-          assert.strictEqual(result.shrunkInput, 26)
-          assert.strictEqual(result.shrinks, 1)
-          const replayed = yield* Arbitrary.checkEffect(arbitrary, () => false, { replay: result.replay })
-          assert.strictEqual(replayed._tag, "Falsified")
-          if (replayed._tag === "Falsified") {
-            assert.strictEqual(replayed.initialInput, result.initialInput)
-            assert.strictEqual(replayed.shrunkInput, result.shrunkInput)
-            assert.strictEqual(replayed.shrinks, result.shrinks)
-          }
-        }
-      }))
-
-    it.effect("bounds exhaustion from a Schema-local arbitrary", () =>
-      Effect.gen(function*() {
-        const schema = Schema.NonEmptyString.annotate({
-          arbitrary: () => Arbitrary.schema(Schema.Literal(""))
-        })
-        const arbitrary = Arbitrary.schema(schema)
-        const sampled = yield* Effect.result(Arbitrary.sampleEffect(arbitrary, {
-          count: 1,
-          maxDiscards: 2,
-          seed: "schema-local-exhaustion"
-        }))
-        const checked = yield* Arbitrary.checkEffect(arbitrary, () => true, {
-          runs: 1,
-          maxDiscards: 2,
-          seed: "schema-local-exhaustion"
-        })
-
-        assert.isTrue(Result.isFailure(sampled))
-        if (Result.isFailure(sampled)) {
-          assert.deepStrictEqual(sampled.failure, {
-            _tag: "SampleError",
-            generated: 0,
-            discards: 3,
-            seed: "schema-local-exhaustion"
-          })
-        }
-        assert.deepStrictEqual(checked, {
-          _tag: "Exhausted",
-          runs: 0,
-          discards: 3,
-          seed: "schema-local-exhaustion"
-        })
-      }))
-
-    it.effect("resolves Schema-local arbitrary annotations from outermost check inward", () =>
-      Effect.gen(function*() {
-        const first = Arbitrary.schema(Schema.Literal("first"))
-        const second = Arbitrary.schema(Schema.Literal("second"))
-        const annotationAfterCheck = Schema.String.check(Schema.isPattern(/^first$/)).annotate({
-          arbitrary: () => first
-        })
-        const checkAfterAnnotation = Schema.String.annotate({ arbitrary: () => first }).check(
-          Schema.isPattern(/^first$/)
-        )
-        const outermost = Schema.String.annotate({ arbitrary: () => first }).check(
-          Schema.isPattern(/^second$/)
-        ).annotate({ arbitrary: () => second })
-        const repeated = Schema.String.annotate({ arbitrary: () => first }).annotate({ arbitrary: () => second })
-        const cleared = Schema.String.annotate({ arbitrary: () => first }).check(
-          Schema.isPattern(/^default$/)
-        ).annotate({ arbitrary: undefined })
-
-        const options = { count: 1, maxDiscards: 0, seed: "schema-annotation-order" } as const
-        assert.deepStrictEqual(yield* Arbitrary.sampleEffect(Arbitrary.schema(annotationAfterCheck), options), [
-          "first"
-        ])
-        assert.deepStrictEqual(yield* Arbitrary.sampleEffect(Arbitrary.schema(checkAfterAnnotation), options), [
-          "first"
-        ])
-        assert.deepStrictEqual(yield* Arbitrary.sampleEffect(Arbitrary.schema(outermost), options), ["second"])
-        assert.deepStrictEqual(yield* Arbitrary.sampleEffect(Arbitrary.schema(repeated), options), ["second"])
-        assert.deepStrictEqual(yield* Arbitrary.sampleEffect(Arbitrary.schema(cleared), options), ["default"])
-      }))
-
-    it.effect("keeps recursive replacement compilers opaque", () =>
-      Effect.gen(function*() {
-        type Node = null | { readonly next: Node }
-        const Node: Schema.Codec<Node> = Schema.Union([
-          Schema.Null,
-          Schema.Struct({ next: Schema.suspend(() => Node) })
-        ])
-        const replacement = Arbitrary.schema(Node)
-        const overridden = Node.annotate({ arbitrary: () => replacement })
-
-        const options = { count: 30, maxDiscards: 0, seed: "opaque-recursive-arbitrary", size: 5 } as const
-        const expected = yield* Arbitrary.sampleEffect(replacement, options)
-        const actual = yield* Arbitrary.sampleEffect(Arbitrary.schema(overridden), options)
-
-        assert.deepStrictEqual(actual, expected)
-        assert.isTrue(actual.every(Schema.is(Node)))
-      }))
-
-    it.effect("uses Schema-local arbitraries in recursive and mutually recursive containing Schemas", () =>
-      Effect.gen(function*() {
-        const Name = Schema.NonEmptyString.annotate({
-          arbitrary: () => Arbitrary.schema(Schema.Literal("Ada"))
-        })
-        interface Tree {
-          readonly name: string
-          readonly children: ReadonlyArray<Tree>
-        }
-        const Tree: Schema.Codec<Tree> = Schema.Struct({
-          name: Name,
-          children: Schema.Array(Schema.suspend(() => Tree)).check(Schema.isMaxLength(2))
-        })
-        interface A {
-          readonly _tag: "A"
-          readonly name: string
-          readonly next: B | null
-        }
-        interface B {
-          readonly _tag: "B"
-          readonly name: string
-          readonly next: A | null
-        }
-        let A!: Schema.Codec<A>
-        let B!: Schema.Codec<B>
-        A = Schema.Struct({
-          _tag: Schema.Literal("A"),
-          name: Name,
-          next: Schema.NullOr(Schema.suspend(() => B))
-        })
-        B = Schema.Struct({
-          _tag: Schema.Literal("B"),
-          name: Name,
-          next: Schema.NullOr(Schema.suspend(() => A))
-        })
-
-        const trees = yield* Arbitrary.sampleEffect(Arbitrary.schema(Tree), {
-          count: 30,
-          maxDiscards: 0,
-          seed: "recursive-schema-local-arbitrary",
-          size: 5
-        })
-        const mutual = yield* Arbitrary.sampleEffect(Arbitrary.schema(A), {
-          count: 30,
-          maxDiscards: 0,
-          seed: "mutual-schema-local-arbitrary",
-          size: 5
-        })
-        const checkTree = (tree: Tree): boolean => tree.name === "Ada" && tree.children.every(checkTree)
-        const checkA = (value: A | B | null): boolean => value === null || value.name === "Ada" && checkA(value.next)
-
-        assert.isTrue(trees.every(checkTree))
-        assert.isTrue(mutual.every(checkA))
-      }))
-
-    it.effect("lets an annotation replace an otherwise unsupported Declaration", () =>
-      Effect.gen(function*() {
-        let validations = 0
-        const Opaque = Schema.declare<string>((_input): _input is string => {
-          validations++
-          return false
-        })
-        assert.throws(() => Arbitrary.schema(Opaque), /Unable to derive an arbitrary for an unsupported Declaration/)
-        const annotated = Opaque.annotate({
-          arbitrary: () => Arbitrary.schema(Schema.Literal("value"))
-        })
-
-        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(annotated), {
-          count: 3,
-          maxDiscards: 0,
-          seed: "unsupported-declaration-override"
-        })
-        assert.deepStrictEqual(values, ["value", "value", "value"])
-        assert.strictEqual(validations, 0)
-      }))
-
-    it("rejects recursive Schema-local arbitrary factories eagerly", () => {
-      let schema!: Schema.Codec<string>
-      schema = Schema.String.annotate({
-        arbitrary: () => Arbitrary.schema(schema)
-      })
-
-      assert.throws(
-        () => Arbitrary.schema(schema),
-        /Unable to derive an arbitrary for a recursive arbitrary annotation/
-      )
-    })
-
-    it.effect("lets a containing Schema-local arbitrary replace its children", () =>
-      Effect.gen(function*() {
-        let childFactories = 0
-        const Name = Schema.String.annotate({
-          arbitrary: () => {
-            childFactories++
-            return Arbitrary.schema(Schema.Literal("child"))
-          }
-        })
-        const Person = Schema.Struct({ name: Name, age: Schema.Int }).annotate({
-          arbitrary: () =>
-            Arbitrary.schema(Schema.Struct({
-              name: Schema.Literal("parent"),
-              age: Schema.Literal(1)
-            }))
-        })
-        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(Person), {
-          count: 1,
-          maxDiscards: 0,
-          seed: "containing-schema-local-arbitrary"
-        })
-
-        assert.deepStrictEqual(values, [{ name: "parent", age: 1 }])
-        assert.strictEqual(childFactories, 0)
-      }))
-
     it.effect("constructs strings for the regular pattern subset", () =>
       Effect.gen(function*() {
         const schemas = [
@@ -1420,11 +1151,11 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every(Schema.is(Schema.Json)))
       }))
 
-    it.effect("prefers an explicit toArbitrary over a built-in representation", () =>
+    it.effect("prefers an explicit toCodecArbitrary over a built-in representation", () =>
       Effect.gen(function*() {
         const expected = "https://effect.website/custom"
         const schema = Schema.URL.annotate({
-          toArbitrary: () =>
+          toCodecArbitrary: () =>
             Schema.link<URL>()(
               Schema.Literal(expected),
               SchemaTransformation.transform<globalThis.URL, typeof expected>({
@@ -1451,7 +1182,7 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every(Schema.is(schema)))
       }))
 
-    it.effect("prefers toArbitrary and passes normalized constraints without Order", () =>
+    it.effect("prefers toCodecArbitrary and passes normalized constraints without Order", () =>
       Effect.gen(function*() {
         let received: Schema.Annotations.ToArbitrary.GenerationConstraint<number> | undefined
         const declaration = Schema.declare<number>((input): input is number => typeof input === "number", {
@@ -1460,7 +1191,7 @@ describe("Arbitrary", () => {
               Schema.Literal(99),
               SchemaTransformation.transform<number, 99>({ decode: (value) => value, encode: () => 99 })
             ),
-          toArbitrary: ({ constraint }) => {
+          toCodecArbitrary: ({ constraint }) => {
             received = constraint
             return Schema.link<number>()(
               Schema.Int.check(Schema.isBetween({
@@ -1484,23 +1215,23 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every((value) => value > 1 && value <= 4))
       }))
 
-    it("rejects contradictory generation constraints before invoking toArbitrary", () => {
+    it("rejects contradictory generation constraints before invoking toCodecArbitrary", () => {
       let invoked = false
       const declaration = Schema.declare<number>((input): input is number => typeof input === "number", {
-        toArbitrary: () => {
+        toCodecArbitrary: () => {
           invoked = true
           return Schema.link<number>()(Schema.Number, SchemaTransformation.passthrough())
         }
       }).check(
-        Schema.makeFilter(() => true, { toArbitrary: { constraint: { minLength: 2 } } }),
-        Schema.makeFilter(() => true, { toArbitrary: { constraint: { maxLength: 1 } } })
+        Schema.makeFilter(() => true, { arbitraryConstraint: { minLength: 2 } }),
+        Schema.makeFilter(() => true, { arbitraryConstraint: { maxLength: 1 } })
       )
 
       assert.throws(() => Arbitrary.schema(declaration), /Unable to derive an arbitrary for constraints/)
       assert.isFalse(invoked)
     })
 
-    it.effect("derives mutually recursive declarations through toArbitrary", () =>
+    it.effect("derives mutually recursive declarations through toCodecArbitrary", () =>
       Effect.gen(function*() {
         interface A {
           readonly _tag: "A"
@@ -1515,7 +1246,7 @@ describe("Arbitrary", () => {
         A = Schema.declare<A>(
           (input): input is A => typeof input === "object" && input !== null && (input as A)._tag === "A",
           {
-            toArbitrary: () =>
+            toCodecArbitrary: () =>
               Schema.link<A>()(
                 Schema.Struct({
                   _tag: Schema.Literal("A"),
@@ -1528,7 +1259,7 @@ describe("Arbitrary", () => {
         B = Schema.declare<B>(
           (input): input is B => typeof input === "object" && input !== null && (input as B)._tag === "B",
           {
-            toArbitrary: () =>
+            toCodecArbitrary: () =>
               Schema.link<B>()(
                 Schema.Struct({
                   _tag: Schema.Literal("B"),
@@ -1588,7 +1319,7 @@ describe("Arbitrary", () => {
       Effect.gen(function*() {
         const started = yield* Deferred.make<void>()
         const schema = Schema.declare<number>((input): input is number => typeof input === "number", {
-          toArbitrary: () =>
+          toCodecArbitrary: () =>
             Schema.link<number>()(
               Schema.Literal(1),
               SchemaTransformation.transformOrFail<number, 1>({
@@ -1652,11 +1383,11 @@ describe("Arbitrary", () => {
       Effect.gen(function*() {
         const hashSet = Schema.HashSet(Schema.Int).check(Schema.makeFilter(
           (value: HashSet.HashSet<number>) => HashSet.size(value) === 3,
-          { toArbitrary: { constraint: { minSize: 3, maxSize: 3 } } }
+          { arbitraryConstraint: { minSize: 3, maxSize: 3 } }
         ))
         const hashMap = Schema.HashMap(Schema.Literals(["a", "b", "c"]), Schema.Boolean).check(Schema.makeFilter(
           (value: HashMap.HashMap<string, boolean>) => HashMap.size(value) === 3,
-          { toArbitrary: { constraint: { minSize: 3, maxSize: 3 } } }
+          { arbitraryConstraint: { minSize: 3, maxSize: 3 } }
         ))
         const schemas: ReadonlyArray<readonly [Schema.Top, (value: any) => number]> = [
           [Schema.Chunk(Schema.Int).check(Schema.isLengthBetween(3, 3)), Chunk.size],
@@ -2356,11 +2087,10 @@ describe("Arbitrary", () => {
         })
         const arbitrary = source.pipe(Arbitrary.flatMap((length) => dependents[length - 1]))
 
-        const Dependent = Schema.Struct({
-          length: Schema.Int,
-          values: Schema.Array(item)
-        }).annotate({ arbitrary: () => arbitrary })
-        const composite = Arbitrary.schema(Schema.Struct({ dependent: Dependent, after: Schema.Int }))
+        const composite = Arbitrary.all({
+          dependent: arbitrary,
+          after: Arbitrary.schema(Schema.Int)
+        })
         const sampled = yield* Arbitrary.sampleEffect(composite, { count: 1, seed: 3, size: 8 })
         let checked: {
           readonly dependent: { readonly length: number; readonly values: ReadonlyArray<number> }
@@ -2591,7 +2321,7 @@ describe("Arbitrary", () => {
       Effect.gen(function*() {
         const started = yield* Deferred.make<void>()
         const schema = Schema.declare<number>((input): input is number => typeof input === "number", {
-          toArbitrary: () =>
+          toCodecArbitrary: () =>
             Schema.link<number>()(
               Schema.Literal(1),
               SchemaTransformation.transformOrFail<number, 1>({
@@ -2663,49 +2393,87 @@ describe("Arbitrary", () => {
         }
       }))
 
-    it.effect("combines existing Arbitraries with Union", () =>
+    it.effect("combines tuple, iterable, and record Arbitraries with all", () =>
       Effect.gen(function*() {
-        const arbitrary = Arbitrary.Union([
-          Arbitrary.schema(Schema.Literal("left")),
-          Arbitrary.schema(Schema.Literal(1))
-        ])
-        const values = yield* Arbitrary.sampleEffect(arbitrary, { count: 100, seed: "union" })
-
-        assert.isTrue(values.includes("left"))
-        assert.isTrue(values.includes(1))
-      }))
-
-    it.effect("matches Schema.Union budget and selection semantics", () =>
-      Effect.gen(function*() {
-        interface Node {
-          readonly next: Node | null
-        }
-        const Node: Schema.Codec<Node> = Schema.suspend(() =>
-          Schema.Struct({
-            next: Schema.Union([Schema.Null, Node])
-          })
-        )
-        const base = Schema.Literal("base")
-        const fromArbitraries = Arbitrary.Union([Arbitrary.schema(base), Arbitrary.schema(Node)])
-        const fromSchema = Arbitrary.schema(Schema.Union([base, Node]))
-        const atSizeZero = yield* Arbitrary.sampleEffect(fromArbitraries, {
-          count: 20,
+        const text = Arbitrary.schema(Schema.Literal("value"))
+        const count = Arbitrary.schema(Schema.Literal(1))
+        const tuple = yield* Arbitrary.sampleEffect(Arbitrary.all([text, count]), {
+          count: 1,
           maxDiscards: 0,
-          seed: "union-budget",
-          size: 0
+          seed: "all-tuple"
         })
-        const options = { count: 100, maxDiscards: 0, seed: "union-parity", size: 5 } as const
-        const actual = yield* Arbitrary.sampleEffect(fromArbitraries, options)
-        const expected = yield* Arbitrary.sampleEffect(fromSchema, options)
+        const iterable = yield* Arbitrary.sampleEffect(Arbitrary.all(new Set([text, count])), {
+          count: 1,
+          maxDiscards: 0,
+          seed: "all-iterable"
+        })
+        const record = yield* Arbitrary.sampleEffect(Arbitrary.all({ text, count }), {
+          count: 1,
+          maxDiscards: 0,
+          seed: "all-record"
+        })
+        const emptyTuple = yield* Arbitrary.sampleEffect(Arbitrary.all([]), { count: 1, seed: "all-empty-tuple" })
+        const emptyRecord = yield* Arbitrary.sampleEffect(Arbitrary.all({}), { count: 1, seed: "all-empty-record" })
 
-        assert.deepStrictEqual(atSizeZero, globalThis.Array(20).fill("base"))
-        assert.deepStrictEqual(actual, expected)
-        assert.isTrue(actual.some((value) => value !== "base"))
+        assert.deepStrictEqual(tuple, [["value", 1]])
+        assert.deepStrictEqual(iterable, [["value", 1]])
+        assert.deepStrictEqual(record, [{ text: "value", count: 1 }])
+        assert.deepStrictEqual(emptyTuple, [[]])
+        assert.deepStrictEqual(emptyRecord, [{}])
       }))
 
-    it("rejects an empty Union", () => {
-      assert.throws(() => Arbitrary.Union([]), /requires at least one member/)
-    })
+    it.effect("shrinks all members independently and replays the product", () =>
+      Effect.gen(function*() {
+        const member = Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })))
+        const arbitrary = Arbitrary.all([member, member])
+        const result = yield* Arbitrary.checkEffect(arbitrary, () => false, { runs: 1, seed: 47, size: 10 })
+
+        assert.strictEqual(result._tag, "Falsified")
+        if (result._tag === "Falsified") {
+          assert.deepStrictEqual(result.shrunkInput, [1, 1])
+          const replayed = yield* Arbitrary.checkEffect(arbitrary, () => false, { replay: result.replay })
+          assert.deepStrictEqual(replayed, result)
+        }
+      }))
+
+    it.effect("shares one optional recursion budget across all members", () =>
+      Effect.gen(function*() {
+        interface Chain {
+          readonly next: Chain | null
+        }
+        const Chain: Schema.Codec<Chain> = Schema.Struct({
+          next: Schema.suspend(() => Schema.Union([Schema.Null, Chain]))
+        })
+        const values = yield* Arbitrary.sampleEffect(
+          Arbitrary.all([
+            Arbitrary.schema(Chain),
+            Arbitrary.schema(Chain),
+            Arbitrary.schema(Chain)
+          ]),
+          {
+            count: 100,
+            maxDiscards: 0,
+            seed: "all-recursion-budget",
+            size: 5
+          }
+        )
+        const depth = (chain: Chain): number => chain.next === null ? 1 : 1 + depth(chain.next)
+
+        assert.isTrue(values.every((value) => value.reduce((total, chain) => total + depth(chain) - 1, 0) <= 5))
+      }))
+
+    it.effect("preserves special record keys", () =>
+      Effect.gen(function*() {
+        const input = Object.fromEntries([
+          ["__proto__", Arbitrary.schema(Schema.Literal("value"))]
+        ]) as Record<"__proto__", Arbitrary.Arbitrary<"value">>
+        const arbitrary = Arbitrary.all(input)
+        const [value] = yield* Arbitrary.sampleEffect(arbitrary, { count: 1, seed: "all-proto" })
+
+        assert.isTrue(Object.prototype.hasOwnProperty.call(value, "__proto__"))
+        assert.strictEqual(value["__proto__"], "value")
+        assert.strictEqual(Object.getPrototypeOf(value), Object.prototype)
+      }))
   })
 
   describe("exhaustion", () => {

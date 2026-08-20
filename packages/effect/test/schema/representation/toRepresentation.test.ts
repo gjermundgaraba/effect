@@ -400,7 +400,7 @@ describe("SchemaRepresentation.toRepresentation", () => {
               },
               annotations: {
                 expected: "a string matching the RegExp ^[A-Z]",
-                toArbitrary: { constraint: { patterns: [{ source: "^[A-Z]", flags: "" }] } }
+                arbitraryConstraint: { patterns: [{ source: "^[A-Z]", flags: "" }] }
               },
               aborted: false
             }]

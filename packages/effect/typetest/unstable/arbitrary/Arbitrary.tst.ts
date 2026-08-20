@@ -55,26 +55,24 @@ describe("Arbitrary", () => {
       )
     ).type.toBe<Arbitrary.Arbitrary<number>>()
     expect(
-      Arbitrary.Union([
+      Arbitrary.all([
         strings,
         Arbitrary.schema(Schema.Number)
       ])
-    ).type.toBe<Arbitrary.Arbitrary<string | number>>()
-  })
-
-  it("types the Schema-local arbitrary annotation from the decoded type", () => {
-    const strings = Arbitrary.schema(Schema.String)
-    const annotated = Schema.NonEmptyString.annotate({ arbitrary: () => strings })
-
-    expect(Schema.resolveAnnotations(annotated)?.arbitrary).type.toBe<
-      (() => Arbitrary.Arbitrary<string>) | undefined
+    ).type.toBe<Arbitrary.Arbitrary<[string, number]>>()
+    expect(Arbitrary.all({ text: strings, count: Arbitrary.schema(Schema.Number) })).type.toBe<
+      Arbitrary.Arbitrary<{ text: string; count: number }>
     >()
-
-    // @ts-expect-error Type 'Arbitrary<number>'
-    Schema.String.annotate({ arbitrary: () => Arbitrary.schema(Schema.Number) })
+    expect(Arbitrary.all(new Set([strings]))).type.toBe<Arbitrary.Arbitrary<Array<string>>>()
+    expect(Arbitrary.all([])).type.toBe<Arbitrary.Arbitrary<[]>>()
+    expect(Arbitrary.all({})).type.toBe<Arbitrary.Arbitrary<{}>>()
   })
 
-  it("types toArbitrary inputs from the declaration target and decoded type parameters", () => {
+  it("types arbitrary constraints and toCodecArbitrary declaration inputs", () => {
+    Schema.String.check(Schema.makeFilter(() => true, {
+      arbitraryConstraint: { minLength: 1 }
+    }))
+
     interface Box {
       readonly value: number
     }
@@ -83,7 +81,7 @@ describe("Arbitrary", () => {
       [Schema.NumberFromString],
       hole(),
       {
-        toArbitrary: (input) => {
+        toCodecArbitrary: (input) => {
           expect(input.typeParameters).type.toBe<readonly [Schema.Codec<number>]>()
           expect(input.constraint).type.toBe<
             Schema.Annotations.ToArbitrary.GenerationConstraint<Box> | undefined

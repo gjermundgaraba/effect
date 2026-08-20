@@ -10,24 +10,20 @@ The initial implementation supports bounded discards, shrinking, replay, and rec
 `SampleError` and `Exhausted` include the effective seed so discarded runs remain reproducible even when the caller did
 not provide one. `Arbitrary.isArbitrary` identifies values through the module's nominal protocol.
 
-Add `Arbitrary.map`, `Arbitrary.flatMap`, `Arbitrary.filter`, `Arbitrary.filterMap`, and `Arbitrary.Union` for composing
+Add `Arbitrary.map`, `Arbitrary.flatMap`, `Arbitrary.filter`, `Arbitrary.filterMap`, and `Arbitrary.all` for composing
 derived Arbitraries without exposing a second catalog of primitive constructors. Filtering remains bounded and
 promotes valid shrink descendants through rejected nodes. `maxShrinks` bounds every inspected shrink candidate,
 including candidates rejected before property evaluation, while retaining the best shrunk input found when the
 budget is exhausted. `flatMap` provides deterministic dependent generation, source-first shrinking, post-source PRNG
-checkpoints, and one shared residual recursion budget. `Union` uses the same budget, selection, and cross-branch
-shrinking policy as `Schema.Union`. Arbitrary values implement `Pipeable` for composition with data-last combinators.
+checkpoints, and one shared residual recursion budget. `all` combines tuples, iterables, and records with a shared
+budget, randomized internal generation order, stable output shape, and independent member shrinking. Arbitrary values
+implement `Pipeable` for composition with data-last combinators.
 
-Add a public Schema-local `arbitrary` annotation for application-owned replacement distributions. Its factory is
-evaluated eagerly during derivation, all checks on the annotated node remain authoritative, and recursive replacement
-factories are rejected explicitly. The compiler resolves the outermost factory in a check chain and supports clearing
-an inner override with `arbitrary: undefined`.
-
-Add the experimental Schema `toArbitrary` annotations and their `Schema.Annotations.ToArbitrary` types. Declarations
-can provide a Schema Link optimized for generation, while filters can contribute native semantic constraints. The
-callback receives decoded type parameters and normalized constraints. Built-in Map, Set, HashMap, HashSet, and Chunk
-representations are implemented privately by the Arbitrary compiler, including key-based Map uniqueness. Efficient representations
-for Effect-owned JSON, RegExp, URL, Date, BigDecimal,
+Add the experimental Schema `arbitraryConstraint` and `toCodecArbitrary` annotations and their
+`Schema.Annotations.ToArbitrary` types. Declarations can provide a Schema Link optimized for generation, while filters
+can contribute native semantic constraints. The callback receives decoded type parameters and normalized constraints.
+Built-in Map, Set, HashMap, HashSet, and Chunk representations are implemented privately by the Arbitrary compiler,
+including key-based Map uniqueness. Efficient representations for Effect-owned JSON, RegExp, URL, Date, BigDecimal,
 date-time, time-zone, and byte-array declarations remain private to the Arbitrary compiler, keeping their generation
 sources and decoders out of production Schema bundles without exposing an arbitrary builder, registry, or second AST.
 
@@ -42,9 +38,10 @@ native runner. Both methods now accept native check options directly, bound unsu
 shrunk input and replay token in property failures.
 
 Use the Arbitrary runner for all `@effect/vitest` property tests. Property inputs may combine Schemas and Arbitraries,
-and check options are available through `arbitrary`. Raw fast-check arbitraries and the `fastCheck` options object are
-no longer supported. As with the previous fast-check adapter, thrown exceptions, defects, and typed failures from a
-property are shrinkable falsifications; Effect interruption remains an interruption.
+and are composed directly with `Arbitrary.all`; check options are available through `arbitrary`. Raw fast-check
+arbitraries and the `fastCheck` options object are no longer supported. As with the previous fast-check adapter, thrown
+exceptions, defects, and typed failures from a property are shrinkable falsifications; Effect interruption remains an
+interruption.
 
 Optimize `BigDecimal.Order` and `BigDecimal.Equivalence` with a shared hybrid comparator. Ordinary scale differences
 use cached, bounded coefficient alignment, while large differences are compared without materializing their decimal
@@ -77,8 +74,8 @@ divided by Native latency, so higher is better.
 | 32 samples through selective filter |    66.1 µs | 42.9 µs |          1.54x |
 | 128 `filterMap` samples             |    75.7 µs | 31.5 µs |          2.40x |
 | Filtered failure and shrinking      |    12.7 µs | 7.71 µs |          1.66x |
-| 128 `Union` samples                 |    51.1 µs | 9.11 µs |          5.61x |
-| 128 Schema-local `Person` samples   |    81.7 µs | 26.9 µs |          3.05x |
+| 128 `all` tuple samples             |    43.5 µs | 18.5 µs |          2.35x |
+| 128 `all` record samples            |    81.0 µs | 30.0 µs |          2.70x |
 | 128 dependent `flatMap` samples     |     125 µs | 67.2 µs |          1.86x |
 | `flatMap` failure and shrinking     |    20.1 µs | 6.71 µs |          2.99x |
 | Replay `flatMap` shrink path        |    14.3 µs | 6.57 µs |          2.17x |

@@ -4,7 +4,7 @@ import * as Arbitrary from "effect/unstable/arbitrary/Arbitrary"
 
 const integers = Arbitrary.schema(Schema.Int)
 
-export const arbitrary = Arbitrary.Union([
+export const arbitrary = Arbitrary.all([
   integers.pipe(Arbitrary.map((value) => value + 1)),
   integers.pipe(Arbitrary.flatMap((left) => integers.pipe(Arbitrary.map((right) => [left, right] as const)))),
   integers.pipe(Arbitrary.filter((value) => value >= 0)),

@@ -249,27 +249,26 @@ export const filterCheckFalsifyAndShrink = () => {
   }
 }
 
-export const unionSample128 = () => {
-  const arbitrary = Arbitrary.Union([
+export const allTupleSample128 = () => {
+  const arbitrary = Arbitrary.all([
     Arbitrary.schema(Schema.Literal("left")),
     Arbitrary.schema(Schema.Literal(1))
   ])
   const program = Arbitrary.sampleEffect(arbitrary, { count: 128, maxDiscards: 0, seed, size })
   return {
     run: () => Effect.runSync(program),
-    validate: (values: ReadonlyArray<string | number>) => {
+    validate: (values: ReadonlyArray<["left", 1]>) => {
       assert.equal(values.length, 128)
-      assert.equal(values.every((value) => value === "left" || value === 1), true)
+      assert.equal(values.every(([left, right]) => left === "left" && right === 1), true)
     }
   }
 }
 
-export const schemaLocalArbitrarySample128 = () => {
-  const Name = Schema.NonEmptyString.annotate({
-    arbitrary: () => Arbitrary.schema(Schema.Literals(["Ada", "Grace"]))
+export const allRecordSample128 = () => {
+  const arbitrary = Arbitrary.all({
+    name: Arbitrary.schema(Schema.Literals(["Ada", "Grace"])),
+    age: Arbitrary.schema(Schema.Int)
   })
-  const schema = Schema.Struct({ name: Name, age: Schema.Int })
-  const arbitrary = Arbitrary.schema(schema)
   const program = Arbitrary.sampleEffect(arbitrary, { count: 128, maxDiscards: 0, seed, size })
   return {
     run: () => Effect.runSync(program),

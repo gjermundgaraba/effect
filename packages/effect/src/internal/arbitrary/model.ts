@@ -142,6 +142,12 @@ export const makeSample = <A>(value: A, shrinks?: ShrinkPull<Attempt<A>>): Sampl
   shrinks
 })
 
+function replaceAt<A>(values: ReadonlyArray<A>, index: number, value: A): Array<A> {
+  const out = values.slice()
+  out[index] = value
+  return out
+}
+
 /** @internal */
 export function mapAttempt<A, B>(self: Attempt<A>, f: (sample: Sample<A>) => Sample<B>): Attempt<B> {
   return self._tag === "Discarded" ? self : f(self)
@@ -164,6 +170,25 @@ export function mapSample<A, B>(self: Sample<A>, f: (value: A) => B): Sample<B> 
       ? undefined
       : Effect.map(self.shrinks, (attempt) => mapAttempt(attempt, (sample) => mapSample(sample, f)))
   )
+}
+
+/** @internal */
+export function productSample<A>(
+  children: ReadonlyArray<Sample<any>>,
+  make: (children: ReadonlyArray<Sample<any>>) => A,
+  rebuild: (children: ReadonlyArray<Sample<any>>) => Sample<A> = (children) => productSample(children, make)
+): Sample<A> {
+  const pulls: Array<ShrinkPull<Attempt<A>>> = []
+  for (let index = 0; index < children.length; index++) {
+    const shrinks = children[index].shrinks
+    if (shrinks !== undefined) {
+      pulls.push(Effect.map(
+        shrinks,
+        (attempt) => mapAttempt(attempt, (sample) => rebuild(replaceAt(children, index, sample)))
+      ))
+    }
+  }
+  return makeSample(make(children), pulls.length === 0 ? undefined : concatPulls(pulls))
 }
 
 function filterMapPull<A, B>(
@@ -254,6 +279,55 @@ export const filterSample = <A>(self: Sample<A>, predicate: (value: A) => boolea
 /** @internal */
 export function makeGenerator<A>(minCost: number, generate: Generator<A>["generate"]): Generator<A> {
   return { minCost, generate }
+}
+
+/** @internal */
+export const generateWithReservedBudget = (
+  child: Generator<any>,
+  state: GenerationState,
+  reserved: number
+): Generation<any> => {
+  if (child.minCost + reserved > state.budget.remaining) return discarded
+  if (reserved === 0) return child.generate(state)
+  state.budget.remaining -= reserved
+  return mapGeneration(child.generate(state), (attempt) => {
+    state.budget.remaining += reserved
+    return attempt
+  })
+}
+
+/** @internal */
+export function generateProduct(
+  children: ReadonlyArray<Generator<any>>,
+  state: GenerationState,
+  order: ReadonlyArray<number> | undefined,
+  initialReserved: number
+): Computation<Array<Sample<any>> | undefined> {
+  let reserved = initialReserved
+  if (reserved > state.budget.remaining) return undefined
+  const out = new Array<Sample<any>>(children.length)
+  let index = 0
+  const loop = (): Computation<Array<Sample<any>> | undefined> => {
+    while (index < children.length) {
+      const childIndex = order?.[index] ?? index
+      index++
+      const child = children[childIndex]
+      reserved -= child.minCost
+      const generated = generateWithReservedBudget(child, state, reserved)
+      if (isAttempt(generated)) {
+        if (generated._tag === "Discarded") return undefined
+        out[childIndex] = generated
+        continue
+      }
+      return Effect.flatMapEager(generated, (attempt) => {
+        if (attempt._tag === "Discarded") return Effect.succeed(undefined)
+        out[childIndex] = attempt
+        return toEffect(loop())
+      })
+    }
+    return out
+  }
+  return loop()
 }
 
 /** @internal */

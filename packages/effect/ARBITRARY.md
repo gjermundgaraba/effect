@@ -38,7 +38,7 @@ The same seed, Schema, and options produce the same sequence of samples within t
 
 `Arbitrary` is intentionally opaque. Schema remains the public language for primitive and structural generation;
 there is no second catalog of constructors such as `String` or `Array`. Existing Arbitraries can be composed with
-`map`, `flatMap`, `filter`, `filterMap`, and `Union`.
+`map`, `flatMap`, `filter`, `filterMap`, and `all`.
 
 ## Composing Arbitraries
 
@@ -69,19 +69,24 @@ impossible predicate produces `SampleError` or `Exhausted` instead of searching 
 Prefer Schema checks when they describe the domain directly. The Schema compiler may turn recognized checks into
 constructive generation, while an arbitrary-level filter must first generate a candidate and then test it.
 
-Use `Union` for static choice among existing Arbitraries:
+Use `all` to generate independent Arbitraries together. It accepts tuples, other iterables, and records while preserving
+their shape:
 
 ```ts
-const identifier = Arbitrary.Union([
-  Arbitrary.schema(Schema.String),
-  Arbitrary.schema(Schema.Int)
+const point = Arbitrary.all([
+  Arbitrary.schema(Schema.Number),
+  Arbitrary.schema(Schema.Number)
 ])
+
+const person = Arbitrary.all({
+  name: Arbitrary.schema(Schema.String),
+  age: Arbitrary.schema(Schema.Int)
+})
 ```
 
-`Union` follows the generation policy of `Schema.Union`: it selects uniformly among members compatible with the
-current recursion budget. During shrinking, a branch with a higher minimum cost first tries the earliest globally
-minimum-cost member when it is strictly cheaper, then continues through its own shrink tree. The array must contain at
-least one member.
+Members share one recursion budget and are generated in a randomized internal order, then restored to their original
+tuple position or record key. Shrinking changes one member at a time. Empty tuples and records generate their matching
+empty value.
 
 Use `flatMap` when the domain or shape of one value depends on another generated value. Precompile finite dependent
 Arbitraries when possible, because deriving a Schema inside the callback repeats that derivation whenever the callback
@@ -111,64 +116,6 @@ const SizedString = Length.pipe(
 dependent value. Once a dependent shrink is selected, source shrinking stays closed on that branch. Root rejection by
 either Arbitrary counts as a discard; a dependent rejected while shrinking is skipped and valid descendants of the
 source remain reachable.
-
-### Integrating Faker
-
-External deterministic generators can be integrated by generating their seed as ordinary data and mapping it into a
-fresh, locally seeded instance. Effect does not depend on Faker or expose its private Arbitrary PRNG:
-
-```ts
-import { base, en, Faker, generateMersenne53Randomizer } from "@faker-js/faker"
-import { Effect, Schema } from "effect"
-import * as Arbitrary from "effect/unstable/arbitrary/Arbitrary"
-
-const FakerSeed = Arbitrary.schema(
-  Schema.Finite.check(Schema.isUint32())
-)
-
-const fromFaker = <A>(generate: (faker: Faker) => A): Arbitrary.Arbitrary<A> =>
-  FakerSeed.pipe(
-    Arbitrary.map((seed) => {
-      const faker = new Faker({
-        locale: [en, base],
-        randomizer: generateMersenne53Randomizer(seed)
-      })
-      return generate(faker)
-    })
-  )
-
-const FixedNames = Arbitrary.schema(
-  Schema.Literals(["Ada Lovelace", "Grace Hopper", "Edsger Dijkstra"])
-)
-
-const FakerNames = fromFaker((faker) => faker.person.fullName())
-
-export const Name = Schema.NonEmptyString.annotate({
-  arbitrary: () => Arbitrary.Union([FixedNames, FakerNames])
-})
-
-export const Person = Schema.Struct({
-  name: Name,
-  age: Schema.Int
-})
-
-const people = await Effect.runPromise(
-  Arbitrary.sampleEffect(Arbitrary.schema(Person), { count: 20, seed: "people" })
-)
-```
-
-The factory is evaluated eagerly when `Arbitrary.schema(Person)` is derived. The replacement changes only the exact
-annotated occurrence, so other string fields keep their standard distribution. Every check attached to `Name`,
-including checks added after the annotation, is still applied once to generated roots and shrink candidates.
-
-If more than one `arbitrary` annotation occurs in a check chain, the outermost one wins. Setting an outer annotation to
-`undefined` clears an inner override. An override on a containing Schema replaces its complete subtree, so child
-override factories are not evaluated.
-
-A fresh Faker instance for each generated or shrink value prevents mutable Faker state from leaking across replay or
-concurrent checks. Reproduction requires the Faker version, locale data, callback, and other inputs to remain fixed.
-Date-related Faker generators should also receive a fixed reference date. Shrinking the seed is deterministic, but it
-does not guarantee a semantically simpler generated value.
 
 Combinator callbacks must be synchronous, deterministic, terminating, and must not mutate generated values. They may
 be evaluated again during shrinking and replay. A thrown exception remains a defect of the `Effect` returned by
@@ -359,18 +306,18 @@ recursion-specific annotation.
 
 For a `Schema.declare` or another opaque declaration, the compiler resolves a generation representation in this order:
 
-1. an explicit `toArbitrary`;
+1. an explicit `toCodecArbitrary`;
 2. a compiler-owned representation for an Effect built-in;
 3. `toCodecJson`;
 4. `toCodec`.
 
-Most declarations with a useful canonical codec need no arbitrary-specific annotation. Add `toArbitrary` only
+Most declarations with a useful canonical codec need no arbitrary-specific annotation. Add `toCodecArbitrary` only
 when the canonical representation is opaque or is statistically unsuitable for generation.
 
 If a `toCodecJson` annotation is present but returns `undefined`, the declaration is explicitly JSON-canonical and
 opaque. Derivation fails rather than falling through to `toCodec`.
 
-`toArbitrary` returns a Schema `Link`, not an `Arbitrary`. The source Schema describes a representation that can
+`toCodecArbitrary` returns a Schema `Link`, not an `Arbitrary`. The source Schema describes a representation that can
 be generated constructively, and the transformation decodes that representation into the declaration type:
 
 ```ts
@@ -384,7 +331,7 @@ class UserId {
 }
 
 const UserIdSchema = Schema.instanceOf(UserId, {
-  toArbitrary: () =>
+  toCodecArbitrary: () =>
     Schema.link<UserId>()(
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 })),
       SchemaTransformation.transform({
@@ -467,9 +414,8 @@ The native implementation gives Effect ownership of the public model, generation
 - **Effect-native execution.** Sampling and checking are interruptible Effects. Properties may be pure or Effectful,
   typed failures remain data, defects remain defects, and services compose normally. The same runner powers direct
   checks, `TestSchema`, and `@effect/vitest`.
-- **Schema-local distributions.** An exact Schema occurrence can replace its distribution through the `arbitrary`
-  annotation while keeping checks on that node authoritative. This supports libraries such as Faker without a global
-  registry, field paths, or a public generator builder.
+- **Native product composition.** `all` combines standalone Arbitraries directly, so integrations such as
+  `@effect/vitest` do not need synthetic Schemas or private annotations to generate tuples and records.
 - **Replay as one value.** A falsification carries one opaque token for the original attempt and complete accepted
   shrink path. Native replay regenerates and re-evaluates the original failing attempt before traversing that full path,
   and reports a mismatch when the recorded coordinates no longer reproduce a failure.
@@ -510,10 +456,9 @@ size even when the public types remain unchanged.
 - `sampleEffect` and `checkEffect` are named for their Effect return type, leaving room for future synchronous runners
   without overloading their semantics.
 - Mapper, predicate, and `flatMap` callbacks must be synchronous, deterministic, terminating, and non-mutating. Their
-  thrown exceptions are defects of the Effect runner. An `arbitrary` annotation factory has the same purity contract,
-  but it is evaluated eagerly, so an exception escapes `Arbitrary.schema` synchronously. Properties may return an
-  Effect, but must remain deterministic and non-mutating for the same input and initial environment. A synchronous
-  callback that never returns cannot be preempted.
+  thrown exceptions are defects of the Effect runner. Properties may return an Effect, but must remain deterministic
+  and non-mutating for the same input and initial environment. A synchronous callback that never returns cannot be
+  preempted.
 
 ### Generation Kernel
 
@@ -543,31 +488,22 @@ size even when the public types remain unchanged.
   length constraints discards that attempt. Unsupported patterns remain filters rather than making the whole Schema
   unsupported.
 
-### Declarations and Local Overrides
+### Declarations
 
-- Declaration representations resolve in the order explicit `toArbitrary`, compiler-owned Effect built-in,
+- Declaration representations resolve in the order explicit `toCodecArbitrary`, compiler-owned Effect built-in,
   `toCodecJson`, then `toCodec`.
   `toCodecJson() === undefined` means that the declaration is JSON-canonical but still opaque, so resolution stops and
   derivation fails instead of silently choosing another codec.
-- `toArbitrary` returns a Schema `Link`. Its source is generated constructively, its decode may reject, and the
+- `toCodecArbitrary` returns a Schema `Link`. Its source is generated constructively, its decode may reject, and the
   original declaration remains authoritative. Invalid roots are bounded discards; invalid shrink nodes are omitted and
   valid descendants are promoted.
 - The callback receives decoded type parameters and normalized constraints. Compiler-owned built-in representations,
   including Map, Set, HashMap, HashSet, and Chunk policies, stay private to Arbitrary. `Schema.Graph` keeps its explicit
   declaration-local generation Link.
 - The compiler may use `Order` while merging bounds, but removes it before passing the flattened constraint to a
-  `toArbitrary` callback. Link authors own the semantic compatibility of their representation; the original
+  `toCodecArbitrary` callback. Link authors own the semantic compatibility of their representation; the original
   declaration checks turn incompatible outputs into bounded discards.
 - Decode-only generation Links use `SchemaGetter.forbiddenEncoding`; generation never invokes their encode side.
-- The Schema-local `arbitrary` annotation is a zero-argument factory evaluated eagerly during derivation. The outermost
-  annotation in a check chain wins, explicit `undefined` clears an inner annotation, and an override on a parent
-  replaces that complete subtree. The replacement is trusted for structural type correctness, while checks attached to
-  the annotated node are applied exactly once. Recursive self-derivation through the same annotation fails eagerly.
-- The unstable Arbitrary module installs the executable annotation type through module augmentation and excludes it
-  from Schema persistence. `Schema` therefore does not import Arbitrary or make the unstable generator reachable from
-  unrelated Schema bundles.
-- An annotation is local to the immutable Schema occurrence that carries it. Capturing Faker or another dependency in
-  that Schema intentionally makes the dependency reachable from bundles importing the annotated Schema.
 
 ### Recursion and Size
 
@@ -602,9 +538,13 @@ size even when the public types remain unchanged.
   shrink values, then shrink generated keys while preserving key uniqueness.
 - Uniqueness is constructive and has bounded retries. A selector can project a Map entry to its key. Primitive values
   use JavaScript Set semantics, while objects use Effect `Hash` and `Equal`.
-- `Union` selects uniformly among members affordable under the current recursive budget. During shrinking it first
-  offers the earliest globally minimum-cost member when it is strictly cheaper than the selected member, then the
-  selected member's own shrink tree. Weighted choice is not part of the current interface.
+- Schema unions select uniformly among members affordable under the current recursive budget. During shrinking they first
+  offer the earliest globally minimum-cost member when it is strictly cheaper than the selected member, then the
+  selected member's own shrink tree. Static arbitrary-level choice and weighted choice are not part of the current
+  interface.
+- `all` sums the minimum costs of its members and shares one recursion budget across them. Generation order is shuffled
+  for fairness, but tuple positions and record keys are restored before exposing the value. Shrinking changes one
+  member at a time and preserves the others.
 - `map` transforms the complete tree without consuming randomness or changing its positions, including duplicate
   mapped values. `filter` and `filterMap` turn a rejected root into `Discarded`; while shrinking they omit rejected nodes
   and promote valid descendants. Hidden promotion work is lazy and interruptible. Each rejected node consumes one
@@ -656,8 +596,7 @@ size even when the public types remain unchanged.
 
 - Seeds-to-values, distributions, and locally shrunk inputs are implementation details. For compiler-derived and
   Link-derived generation, the guarantees are domain validity, bounded generation, deterministic replay within an
-  implementation, productive recursion, and the documented shrink policies. A Schema-local `arbitrary` override is
-  explicitly trusted for structural type correctness.
+  implementation, productive recursion, and the documented shrink policies.
 - The module does not expose the private `Sample` carrier, custom shrink trees, parallel checking, a general-purpose
   runner configuration surface, formatted assertion reporting outside `@effect/vitest`, or cross-release replay
   stability.

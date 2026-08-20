@@ -259,18 +259,18 @@ export const filterCheckFalsifyAndShrink = () => {
   }
 }
 
-export const unionSample128 = () => {
-  const arbitrary = FastCheck.oneof(FastCheck.constant("left"), FastCheck.constant(1))
+export const allTupleSample128 = () => {
+  const arbitrary = FastCheck.tuple(FastCheck.constant("left"), FastCheck.constant(1))
   return {
     run: () => FastCheck.sample(arbitrary, { numRuns: 128, seed }),
-    validate: (values: ReadonlyArray<string | number>) => {
+    validate: (values: ReadonlyArray<["left", 1]>) => {
       assert.equal(values.length, 128)
-      assert.equal(values.every((value) => value === "left" || value === 1), true)
+      assert.equal(values.every(([left, right]) => left === "left" && right === 1), true)
     }
   }
 }
 
-export const schemaLocalArbitrarySample128 = () => {
+export const allRecordSample128 = () => {
   const arbitrary = FastCheck.record({
     name: FastCheck.constantFrom("Ada", "Grace"),
     age: FastCheck.integer()

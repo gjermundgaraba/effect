@@ -56,6 +56,14 @@ productivity problem. Do not add public cardinality vocabulary preemptively.
 Profile canonical collection Links and Declaration decoding only when a new runtime baseline identifies a regression.
 The current design deliberately keeps Arbitrary-specific machinery out of production Schema bundles.
 
+### Schema-scoped distribution customization
+
+Revisit application-owned distribution overrides, including deterministic Faker integration, only after a concrete
+use case establishes the required scope and bundle boundary. A future design must work for checked and nested Schemas,
+must not overload filter or declaration annotations with a second contract, and must not require synthetic Schemas in
+test integrations. Prefer a derivation-time override mechanism over executable metadata captured by production Schema
+modules.
+
 ### Trace-informed shrinking
 
 Compare the current `Sample` tree with private structural spans or trace-informed shrinking only when a reproducible

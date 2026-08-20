@@ -10,7 +10,7 @@ import { flow, pipe } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
-import * as Schema from "effect/Schema"
+import type * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -70,16 +70,14 @@ const propertyTestOptions = (
 const checkOptions = (timeout: PropertyTimeout | undefined): Arbitrary.CheckOptions | undefined =>
   propertyTestOptions(timeout)?.arbitrary
 
-const arbitraryInputToSchema = (input: ArbitraryInput): Schema.Schema<any> =>
-  Arbitrary.isArbitrary(input) ? Schema.Unknown.annotate({ arbitrary: () => input }) : input
+const compileArbitraryInput = (input: ArbitraryInput): Arbitrary.Arbitrary<any> =>
+  Arbitrary.isArbitrary(input) ? input : Arbitrary.schema(input)
 
 const makeArbitrary = (arbitraries: Arbitraries): Arbitrary.Arbitrary<any> =>
-  Arbitrary.schema(
+  Arbitrary.all(
     Array.isArray(arbitraries)
-      ? Schema.Tuple(arbitraries.map(arbitraryInputToSchema))
-      : Schema.Struct(Object.fromEntries(
-        Object.entries(arbitraries).map(([key, input]) => [key, arbitraryInputToSchema(input)])
-      ))
+      ? arbitraries.map(compileArbitraryInput)
+      : Object.fromEntries(Object.entries(arbitraries).map(([key, input]) => [key, compileArbitraryInput(input)]))
   )
 
 function formatPropertyError(error: unknown): string {

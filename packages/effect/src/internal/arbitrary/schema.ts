@@ -10,7 +10,6 @@ import * as Schema from "../../Schema.ts"
 import * as SchemaAST from "../../SchemaAST.ts"
 import * as SchemaGetter from "../../SchemaGetter.ts"
 import * as SchemaParser from "../../SchemaParser.ts"
-import type { Arbitrary } from "../../unstable/arbitrary/Arbitrary.ts"
 import { effectIsExit } from "../effect.ts"
 import { errorWithPath } from "../errors.ts"
 import * as InternalRecord from "../record.ts"
@@ -34,7 +33,6 @@ interface Checks {
 const infinity = Number.POSITIVE_INFINITY
 const finiteNumberConstraint: Constraint = { number: "finite" }
 const optionMatch = { onFailure: Option.none, onSuccess: Option.some }
-const activeArbitraryAnnotations = new WeakSet<SchemaAST.AST>()
 
 const optionComputation = <A, E, R>(self: Effect.Effect<A, E, R>): Model.Computation<Option.Option<A>> => {
   const result = Effect.matchEager(self, optionMatch) as Effect.Effect<Option.Option<A>>
@@ -43,38 +41,6 @@ const optionComputation = <A, E, R>(self: Effect.Effect<A, E, R>): Model.Computa
 
 function arbitraryError(what: string, path: ReadonlyArray<PropertyKey>) {
   return errorWithPath(`Unable to derive an arbitrary for ${what}`, path)
-}
-
-function resolveArbitrary(ast: SchemaAST.AST): (() => Arbitrary<any>) | undefined {
-  if (ast.checks !== undefined) {
-    for (let index = ast.checks.length - 1; index >= 0; index--) {
-      const annotations = ast.checks[index].annotations
-      if (annotations !== undefined && Object.hasOwn(annotations, "arbitrary")) {
-        return annotations.arbitrary as (() => Arbitrary<any>) | undefined
-      }
-    }
-  }
-  return ast.annotations !== undefined && Object.hasOwn(ast.annotations, "arbitrary")
-    ? ast.annotations.arbitrary as (() => Arbitrary<any>) | undefined
-    : undefined
-}
-
-function compileArbitraryAnnotation(
-  ast: SchemaAST.AST,
-  make: () => Arbitrary<any>,
-  path: ReadonlyArray<PropertyKey>
-): Model.Compiled<any> {
-  if (activeArbitraryAnnotations.has(ast)) {
-    throw arbitraryError("a recursive arbitrary annotation", path)
-  }
-  activeArbitraryAnnotations.add(ast)
-  let arbitrary: Arbitrary<any>
-  try {
-    arbitrary = make()
-  } finally {
-    activeArbitraryAnnotations.delete(ast)
-  }
-  return Model.makeCompiled([], () => arbitrary.gen.minCost, arbitrary.gen.generate)
 }
 
 function sumCosts(costs: Iterable<number>): number {
@@ -180,7 +146,7 @@ function collectChecks(checks: SchemaAST.Checks | undefined, inherited: Constrai
   let constraint = inherited
   const filters: Array<SchemaAST.Filter<any>> = []
   const visit = (check: SchemaAST.Check<any>): void => {
-    const next = check.annotations?.toArbitrary?.constraint
+    const next = check.annotations?.arbitraryConstraint
     if (next !== undefined) constraint = mergeConstraint(constraint, next)
     if (check._tag === "Filter") {
       filters.push(check)
@@ -345,7 +311,7 @@ function arraySchema<S extends Schema.Constraint>(
   if (uniqueBy !== undefined) {
     schema = schema.check(Schema.makeFilter(
       (values) => values.every(makeUniqueAdderBy(uniqueBy)),
-      { toArbitrary: { constraint: { uniqueBy } } }
+      { arbitraryConstraint: { uniqueBy } }
     ))
   }
   return schema
@@ -623,16 +589,13 @@ function arraySample(
   shrinks = true
 ): Model.Sample<ReadonlyArray<any>> {
   if (!shrinks) return Model.makeSample(children.map((child) => child.value))
+  const product = Model.productSample(
+    children,
+    (children) => children.map((child) => child.value),
+    (children) => arraySample(children, shape)
+  )
   // Like fast-check v4.9.0's ArrayArbitrary (MIT), structural shrinks are tried before element shrinks.
   // https://github.com/dubzzz/fast-check/blob/v4.9.0/packages/fast-check/src/arbitrary/_internals/ArrayArbitrary.ts
-  const childPulls = children.flatMap((child, index) =>
-    child.shrinks === undefined
-      ? []
-      : [Effect.map(
-        child.shrinks,
-        (attempt) => Model.mapAttempt(attempt, (sample) => arraySample(replaceAt(children, index, sample), shape))
-      )]
-  )
   const structural: Array<() => Model.Sample<ReadonlyArray<any>>> = []
   if (shape.repeatCount > 0 && children.length - 1 >= shape.minimum) {
     const index = shape.fixedCount + shape.repeatCount - 1
@@ -654,12 +617,11 @@ function arraySample(
       })
     )
   }
-  const pulls = structural.length === 0
-    ? childPulls
-    : [Effect.map(Model.pullFromArray(structural), (make) => make()), ...childPulls]
+  if (structural.length === 0) return product
+  const structuralPull = Effect.map(Model.pullFromArray(structural), (make) => make())
   return Model.makeSample(
-    children.map((child) => child.value),
-    pulls.length === 0 ? undefined : Model.concatPulls(pulls)
+    product.value,
+    product.shrinks === undefined ? structuralPull : Model.concatPulls([structuralPull, product.shrinks])
   )
 }
 
@@ -743,20 +705,6 @@ function objectSample(
   return Model.makeSample(make(entries), pulls.length === 0 ? undefined : Model.concatPulls(pulls))
 }
 
-const generateWithReservedBudget = (
-  child: Model.Compiled<any>,
-  state: Model.GenerationState,
-  reserved: number
-): Model.Generation<any> => {
-  if (child.minCost + reserved > state.budget.remaining) return Model.discarded
-  if (reserved === 0) return child.generate(state)
-  state.budget.remaining -= reserved
-  return Model.mapGeneration(child.generate(state), (attempt) => {
-    state.budget.remaining += reserved
-    return attempt
-  })
-}
-
 const generateSamples = (
   children: ReadonlyArray<Model.Compiled<any>>,
   state: Model.GenerationState,
@@ -779,30 +727,7 @@ const generateSamples = (
       if (children[index].mayRecurse) order[index] = shuffled[next++]
     }
   }
-  const out = new Array<Model.Sample<any>>(children.length)
-  let index = 0
-  const loop = (): Model.Computation<Array<Model.Sample<any>> | undefined> => {
-    while (index < children.length) {
-      const childIndex = order?.[index] ?? index
-      index++
-      const child = children[childIndex]
-      reserved -= child.minCost
-      const generated = generateWithReservedBudget(child, state, reserved)
-      if (Model.isAttempt(generated)) {
-        const attempt = generated
-        if (attempt._tag === "Discarded") return undefined
-        out[childIndex] = attempt
-        continue
-      }
-      return Effect.flatMapEager(generated, (attempt) => {
-        if (attempt._tag === "Discarded") return Effect.succeed(undefined)
-        out[childIndex] = attempt
-        return Model.toEffect(loop())
-      })
-    }
-    return out
-  }
-  return loop()
+  return Model.generateProduct(children, state, order, reserved)
 }
 
 const generateRequiredObjectValues = (
@@ -837,7 +762,7 @@ const generateRequiredObjectValues = (
       index++
       const child = properties[childIndex]
       reserved -= child.compiled.minCost
-      const generated = generateWithReservedBudget(child.compiled, state, reserved)
+      const generated = Model.generateWithReservedBudget(child.compiled, state, reserved)
       if (Model.isAttempt(generated)) {
         if (generated._tag === "Discarded") return Model.discarded
         values[childIndex] = generated.value
@@ -871,7 +796,7 @@ const generateRepeatedValues = (
   const loop = (): Model.Generation<ReadonlyArray<any>> => {
     while (remaining > 0) {
       reserved -= child.minCost
-      const generated = generateWithReservedBudget(child, state, reserved)
+      const generated = Model.generateWithReservedBudget(child, state, reserved)
       if (Model.isAttempt(generated)) {
         if (generated._tag === "Discarded") return Model.discarded
         out.push(generated.value)
@@ -902,7 +827,7 @@ const generateRepeatedRecursiveValues = (
   const loop = (): Model.Generation<ReadonlyArray<any>> => {
     while (index < count) {
       reserved -= child.minCost
-      const generated = generateWithReservedBudget(child, state, reserved)
+      const generated = Model.generateWithReservedBudget(child, state, reserved)
       if (Model.isAttempt(generated)) {
         if (generated._tag === "Discarded") return Model.discarded
         out[order[index++]] = generated.value
@@ -973,7 +898,7 @@ const generateRepeatedUniqueValues = (
         reserved -= child.minCost
         budget = state.budget.remaining
       }
-      const generated = generateWithReservedBudget(child, state, reserved)
+      const generated = Model.generateWithReservedBudget(child, state, reserved)
       if (Model.isAttempt(generated)) {
         if (generated._tag === "Discarded") return Model.discarded
         if (!addUnique(generated.value)) {
@@ -1315,14 +1240,9 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
     nodes.push(placeholder)
     pending.push(() => {
       const checks = collectChecks(ast.checks, inherited)
-      const arbitrary = resolveArbitrary(ast)
-      const baseAst = arbitrary === undefined && ast.checks !== undefined
-        ? SchemaAST.replaceChecks(ast, undefined)
-        : ast
-      const base = arbitrary === undefined
-        ? compileBase(baseAst, path, checks.constraint)
-        : compileArbitraryAnnotation(ast, arbitrary, path)
-      if (arbitrary === undefined && baseAst._tag === "Suspend") {
+      const baseAst = ast.checks === undefined ? ast : SchemaAST.replaceChecks(ast, undefined)
+      const base = compileBase(baseAst, path, checks.constraint)
+      if (baseAst._tag === "Suspend") {
         const body = base.dependencies[0]
         placeholder.dependencies = [body]
         placeholder.computeMinCost = () => {
@@ -1719,7 +1639,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
               reserved -= child.minCost
               budget = state.budget.remaining
             }
-            const generatedChild = generateWithReservedBudget(child, itemState, reserved)
+            const generatedChild = Model.generateWithReservedBudget(child, itemState, reserved)
             if (Model.isAttempt(generatedChild)) {
               const attempt = generatedChild
               if (attempt._tag === "Discarded") return Model.discarded
@@ -1845,7 +1765,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
                 // Multiple required index entries need enough key diversity before progressive size can advance.
                 const keyState = state.size >= indexCount ? state : { ...state, size: indexCount }
                 let keyAttempt = yield* Model.toEffectGeneration(
-                  generateWithReservedBudget(index.parameter, keyState, reservedAfterKey)
+                  Model.generateWithReservedBudget(index.parameter, keyState, reservedAfterKey)
                 )
                 let keySample: Model.Sample<PropertyKey>
                 let retries = 0
@@ -1858,11 +1778,11 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
                   if (retries++ >= 10) return Model.discarded
                   state.budget.remaining = budget
                   keyAttempt = yield* Model.toEffectGeneration(
-                    generateWithReservedBudget(index.parameter, keyState, reservedAfterKey)
+                    Model.generateWithReservedBudget(index.parameter, keyState, reservedAfterKey)
                   )
                 }
                 const value = yield* Model.toEffectGeneration(
-                  generateWithReservedBudget(index.value, state, futureReserved)
+                  Model.generateWithReservedBudget(index.value, state, futureReserved)
                 )
                 if (value._tag === "Discarded") return Model.discarded
                 entries.push({ key: keySample.value, keySample, sample: value, removable: true })
@@ -1883,7 +1803,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
     validateConstraint(constraint, path)
     const typeParameters = ast.typeParameters.map((parameter, index) => recur(parameter, [...path, index]))
     const parameters = ast.typeParameters.map((parameter) => Schema.make(SchemaAST.toType(parameter)))
-    const getArbitrary = ast.annotations?.toArbitrary
+    const getArbitrary = ast.annotations?.toCodecArbitrary
     let link: SchemaAST.Link
     if (typeof getArbitrary === "function") {
       link = getArbitrary({

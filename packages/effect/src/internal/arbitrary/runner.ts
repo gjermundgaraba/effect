@@ -17,6 +17,7 @@ import type {
   SampleOptions
 } from "../../unstable/arbitrary/Arbitrary.ts"
 import { done } from "../core.ts"
+import * as InternalRecord from "../record.ts"
 import * as Model from "./model.ts"
 import * as Compiler from "./schema.ts"
 
@@ -253,12 +254,35 @@ export function filterMap<A, B, X>(
 }
 
 /** @internal */
-export function union(members: ReadonlyArray<Arbitrary<any>>): Arbitrary<any> {
-  if (members.length === 0) throw new Error("Arbitrary.Union requires at least one member")
+export function all(
+  input: Iterable<Arbitrary<any>> | Record<string, Arbitrary<any>>
+): Arbitrary<any> {
+  const iterable = Symbol.iterator in input
+  const keys = iterable ? undefined : Object.keys(input)
+  const members = iterable ? Array.from(input as Iterable<Arbitrary<any>>) : keys!.map((key) => input[key])
   const generators = members.map((member) => member.gen)
+  let minCost = 0
+  for (let index = 0; index < generators.length; index++) minCost += generators[index].minCost
+  const indexes = generators.map((_, index) => index)
   return make(Model.makeGenerator(
-    Math.min(...generators.map((generator) => generator.minCost)),
-    (state) => Model.generateUnion(generators, state)
+    minCost,
+    (state) => {
+      const order = indexes.length < 2 ? undefined : Model.shuffle(state, indexes)
+      return Model.mapComputation(
+        Model.generateProduct(generators, state, order, minCost),
+        (samples) => {
+          if (samples === undefined) return Model.discarded
+          return Model.productSample(samples, (samples) => {
+            if (keys === undefined) return samples.map((sample) => sample.value)
+            const out: Record<string, any> = {}
+            for (let index = 0; index < keys.length; index++) {
+              InternalRecord.assignProperty(out, keys[index], samples[index].value)
+            }
+            return out
+          })
+        }
+      )
+    }
   ))
 }
 

@@ -13,33 +13,6 @@ import { hasProperty, type Predicate, type Refinement } from "../../Predicate.ts
 import type * as Schema_ from "../../Schema.ts"
 import type * as Types from "../../Types.ts"
 
-declare module "../../Schema.ts" {
-  namespace Annotations {
-    interface Bottom<T, TypeParameters extends ReadonlyArray<Schema_.Constraint>> {
-      /**
-       * Provides a replacement `Arbitrary` factory for the annotated Schema.
-       *
-       * **When to use**
-       *
-       * Use when a particular Schema occurrence needs a custom generation distribution.
-       *
-       * **Details**
-       *
-       * The factory is evaluated when `Arbitrary.schema` derives the containing Schema. Checks attached to the node are
-       * still applied to generated roots and shrink candidates.
-       *
-       * **Gotchas**
-       *
-       * The outermost `arbitrary` annotation in a check chain takes precedence. Setting it to `undefined` clears an
-       * inner annotation. The factory must not derive the same annotated Schema recursively.
-       *
-       * @since 4.0.0
-       */
-      readonly arbitrary?: (() => Arbitrary<T>) | undefined
-    }
-  }
-}
-
 /**
  * Runtime type identifier for `Arbitrary` values.
  *
@@ -384,7 +357,6 @@ export const filterMap: {
  * Arbitraries when possible.
  *
  * @see {@link map} for total transformations that do not select another Arbitrary
- * @see {@link Union} for static alternatives
  * @category sequencing
  * @since 4.0.0
  */
@@ -394,28 +366,39 @@ export const flatMap: {
 } = dual(2, <A, B>(self: Arbitrary<A>, f: (value: A) => Arbitrary<B>): Arbitrary<B> => Internal.flatMap(self, f))
 
 /**
- * Combines an array of existing Arbitraries into one `Arbitrary`.
+ * Combines Arbitraries into one `Arbitrary` whose generated value mirrors the input shape.
  *
  * **When to use**
  *
- * Use when generated values should come from one of several static alternatives.
+ * Use when you need to generate several independent values together.
  *
  * **Details**
  *
- * Members compatible with the current generation budget are selected uniformly. Shrinking first tries the earliest
- * globally minimum-cost member when it is strictly cheaper, then continues within the selected member.
+ * Accepts a tuple or array, an iterable, or a record of Arbitraries. Tuple positions and record keys are preserved in
+ * the generated value. Members are generated in a randomized internal order so recursive members share the generation
+ * budget fairly, while shrinking changes one member at a time.
  *
  * **Gotchas**
  *
- * Throws when `members` is empty. The initial interface does not support weighted alternatives.
+ * Iterable inputs are consumed when `all` is called. If any member discards a generated root, the complete generated
+ * value is discarded.
  *
  * @category constructors
  * @since 4.0.0
  */
-export function Union<const Members extends ReadonlyArray<Arbitrary<any>>>(
-  members: Members
-): Arbitrary<Types.Covariant.Type<Members[number]["~A"]>> {
-  return Internal.union(members)
+export function all<const Input extends Iterable<Arbitrary<any>> | Record<string, Arbitrary<any>>>(
+  input: Input
+): Arbitrary<
+  [Input] extends [ReadonlyArray<Arbitrary<any>>] ? {
+      -readonly [K in keyof Input]: [Input[K]] extends [Arbitrary<infer A>] ? A : never
+    }
+    : [Input] extends [Iterable<Arbitrary<infer A>>] ? Array<A>
+    : [Input] extends [Record<string, Arbitrary<any>>] ? {
+        -readonly [K in keyof Input]: [Input[K]] extends [Arbitrary<infer A>] ? A : never
+      }
+    : never
+> {
+  return Internal.all(input)
 }
 
 /**

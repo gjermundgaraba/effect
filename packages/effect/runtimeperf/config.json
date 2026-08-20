@@ -223,24 +223,23 @@
               "size": 1
             },
             {
-              "name": "union-sample-128-native",
-              "export": "unionSample128",
-              "scenario": "arbitrary-union-sample-128",
-              "operation": "sample-union",
+              "name": "all-tuple-sample-128-native",
+              "export": "allTupleSample128",
+              "scenario": "arbitrary-all-tuple-sample-128",
+              "operation": "sample-all-tuple",
               "astTags": [
-                "Union",
                 "Literal"
               ],
               "size": 128
             },
             {
-              "name": "schema-local-arbitrary-sample-128-native",
-              "export": "schemaLocalArbitrarySample128",
-              "scenario": "arbitrary-schema-local-sample-128",
-              "operation": "sample-schema-local",
+              "name": "all-record-sample-128-native",
+              "export": "allRecordSample128",
+              "scenario": "arbitrary-all-record-sample-128",
+              "operation": "sample-all-record",
               "astTags": [
-                "Objects",
-                "String",
+                "Union",
+                "Literal",
                 "Number"
               ],
               "size": 128
@@ -463,17 +462,17 @@
               "size": 1
             },
             {
-              "name": "union-sample-128-fast-check-v4",
-              "export": "unionSample128",
-              "scenario": "arbitrary-union-sample-128",
-              "operation": "sample-union",
+              "name": "all-tuple-sample-128-fast-check-v4",
+              "export": "allTupleSample128",
+              "scenario": "arbitrary-all-tuple-sample-128",
+              "operation": "sample-all-tuple",
               "size": 128
             },
             {
-              "name": "schema-local-arbitrary-sample-128-fast-check-v4",
-              "export": "schemaLocalArbitrarySample128",
-              "scenario": "arbitrary-schema-local-sample-128",
-              "operation": "sample-schema-local",
+              "name": "all-record-sample-128-fast-check-v4",
+              "export": "allRecordSample128",
+              "scenario": "arbitrary-all-record-sample-128",
+              "operation": "sample-all-record",
               "size": 128
             },
             {
