@@ -501,10 +501,9 @@ describe("fromJsonSchemaDocument", () => {
                         },
                         "annotations": {
                           "expected": "a finite number",
-                          "arbitrary": {
+                          "toCodecArbitrary": {
                             "constraint": {
-                              "noInfinity": true,
-                              "noNaN": true
+                              "number": "finite"
                             }
                           }
                         },
@@ -692,10 +691,9 @@ describe("fromJsonSchemaDocument", () => {
                         },
                         "annotations": {
                           "expected": "a finite number",
-                          "arbitrary": {
+                          "toCodecArbitrary": {
                             "constraint": {
-                              "noInfinity": true,
-                              "noNaN": true
+                              "number": "finite"
                             }
                           }
                         },
@@ -796,7 +794,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -829,7 +827,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at most 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "maxLength": 1
                       }
@@ -862,10 +860,13 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a string matching the RegExp a*",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "patterns": [
-                          "a*"
+                          {
+                            "source": "a*",
+                            "flags": ""
+                          }
                         ]
                       }
                     }
@@ -897,10 +898,13 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a string matching the RegExp a*",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "patterns": [
-                          "a*"
+                          {
+                            "source": "a*",
+                            "flags": ""
+                          }
                         ]
                       }
                     }
@@ -932,10 +936,9 @@ describe("fromJsonSchemaDocument", () => {
                 },
                 "annotations": {
                   "expected": "a finite number",
-                  "arbitrary": {
+                  "toCodecArbitrary": {
                     "constraint": {
-                      "noInfinity": true,
-                      "noNaN": true
+                      "number": "finite"
                     }
                   }
                 },
@@ -964,10 +967,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -1008,10 +1010,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -1052,10 +1053,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -1096,10 +1096,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -1140,10 +1139,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -1187,9 +1185,9 @@ describe("fromJsonSchemaDocument", () => {
                 },
                 "annotations": {
                   "expected": "an integer",
-                  "arbitrary": {
+                  "toCodecArbitrary": {
                     "constraint": {
-                      "integer": true
+                      "number": "integer"
                     }
                   }
                 },
@@ -1218,9 +1216,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -1261,9 +1259,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -1304,9 +1302,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -1347,9 +1345,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -1390,9 +1388,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -1513,7 +1511,7 @@ describe("fromJsonSchemaDocument", () => {
                 "annotations": {
                   "expected": "a value with a length of at most 1",
                   "~structural": true,
-                  "arbitrary": {
+                  "toCodecArbitrary": {
                     "constraint": {
                       "maxLength": 1
                     }
@@ -1543,10 +1541,9 @@ describe("fromJsonSchemaDocument", () => {
                       },
                       "annotations": {
                         "expected": "a finite number",
-                        "arbitrary": {
+                        "toCodecArbitrary": {
                           "constraint": {
-                            "noInfinity": true,
-                            "noNaN": true
+                            "number": "finite"
                           }
                         }
                       },
@@ -1600,7 +1597,7 @@ describe("fromJsonSchemaDocument", () => {
                 "annotations": {
                   "expected": "a value with a length of at most 2",
                   "~structural": true,
-                  "arbitrary": {
+                  "toCodecArbitrary": {
                     "constraint": {
                       "maxLength": 2
                     }
@@ -1762,10 +1759,9 @@ describe("fromJsonSchemaDocument", () => {
                     },
                     "annotations": {
                       "expected": "a finite number",
-                      "arbitrary": {
+                      "toCodecArbitrary": {
                         "constraint": {
-                          "noInfinity": true,
-                          "noNaN": true
+                          "number": "finite"
                         }
                       }
                     },
@@ -1799,7 +1795,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -1847,7 +1843,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at most 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "maxLength": 1
                       }
@@ -1891,12 +1887,7 @@ describe("fromJsonSchemaDocument", () => {
                     "payload": null
                   },
                   "annotations": {
-                    "expected": "an array with unique items",
-                    "arbitrary": {
-                      "constraint": {
-                        "unique": true
-                      }
-                    }
+                    "expected": "an array with unique items"
                   },
                   "aborted": false
                 }
@@ -2137,9 +2128,9 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with at least 1 entry",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "minLength": 1
+                        "minProperties": 1
                       }
                     }
                   },
@@ -2191,9 +2182,9 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with at most 1 entry",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "maxLength": 1
+                        "maxProperties": 1
                       }
                     }
                   },
@@ -2261,10 +2252,13 @@ describe("fromJsonSchemaDocument", () => {
                             },
                             "annotations": {
                               "expected": "a string matching the RegExp ^[A-Z]",
-                              "arbitrary": {
+                              "toCodecArbitrary": {
                                 "constraint": {
                                   "patterns": [
-                                    "^[A-Z]"
+                                    {
+                                      "source": "^[A-Z]",
+                                      "flags": ""
+                                    }
                                   ]
                                 }
                               }
@@ -2401,10 +2395,13 @@ describe("fromJsonSchemaDocument", () => {
                             },
                             "annotations": {
                               "expected": "a string matching the RegExp ^[A-Z]",
-                              "arbitrary": {
+                              "toCodecArbitrary": {
                                 "constraint": {
                                   "patterns": [
-                                    "^[A-Z]"
+                                    {
+                                      "source": "^[A-Z]",
+                                      "flags": ""
+                                    }
                                   ]
                                 }
                               }
@@ -2441,7 +2438,7 @@ describe("fromJsonSchemaDocument", () => {
                             "annotations": {
                               "expected": "a value with a length of at least 2",
                               "~structural": true,
-                              "arbitrary": {
+                              "toCodecArbitrary": {
                                 "constraint": {
                                   "minLength": 2
                                 }
@@ -2986,7 +2983,7 @@ describe("fromJsonSchemaDocument", () => {
               "annotations": {
                 "expected": "a value with a length of at least 1",
                 "~structural": true,
-                "arbitrary": {
+                "toCodecArbitrary": {
                   "constraint": {
                     "minLength": 1
                   }
@@ -3005,7 +3002,7 @@ describe("fromJsonSchemaDocument", () => {
               "annotations": {
                 "expected": "a value with a length of at most 2",
                 "~structural": true,
-                "arbitrary": {
+                "toCodecArbitrary": {
                   "constraint": {
                     "maxLength": 2
                   }
@@ -3041,7 +3038,7 @@ describe("fromJsonSchemaDocument", () => {
               "annotations": {
                 "expected": "a value with a length of at least 1",
                 "~structural": true,
-                "arbitrary": {
+                "toCodecArbitrary": {
                   "constraint": {
                     "minLength": 1
                   }
@@ -3060,7 +3057,7 @@ describe("fromJsonSchemaDocument", () => {
               "annotations": {
                 "expected": "a value with a length of at most 2",
                 "~structural": true,
-                "arbitrary": {
+                "toCodecArbitrary": {
                   "constraint": {
                     "maxLength": 2
                   }
@@ -3334,7 +3331,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3374,7 +3371,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3419,7 +3416,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3487,7 +3484,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3529,7 +3526,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at most 2",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "maxLength": 2
                       }
@@ -3548,7 +3545,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3593,7 +3590,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at most 2",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "maxLength": 2
                       }
@@ -3612,7 +3609,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3657,7 +3654,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at most 2",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "maxLength": 2
                       }
@@ -3676,7 +3673,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3717,7 +3714,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3736,7 +3733,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at most 2",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "maxLength": 2
                       }
@@ -3782,7 +3779,7 @@ describe("fromJsonSchemaDocument", () => {
                       "annotations": {
                         "expected": "a value with a length of at least 1",
                         "~structural": true,
-                        "arbitrary": {
+                        "toCodecArbitrary": {
                           "constraint": {
                             "minLength": 1
                           }
@@ -3801,7 +3798,7 @@ describe("fromJsonSchemaDocument", () => {
                       "annotations": {
                         "expected": "a value with a length of at most 2",
                         "~structural": true,
-                        "arbitrary": {
+                        "toCodecArbitrary": {
                           "constraint": {
                             "maxLength": 2
                           }
@@ -3843,7 +3840,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -3862,7 +3859,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at most 2",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "maxLength": 2
                       }
@@ -3909,7 +3906,7 @@ describe("fromJsonSchemaDocument", () => {
                       "annotations": {
                         "expected": "a value with a length of at least 1",
                         "~structural": true,
-                        "arbitrary": {
+                        "toCodecArbitrary": {
                           "constraint": {
                             "minLength": 1
                           }
@@ -3928,7 +3925,7 @@ describe("fromJsonSchemaDocument", () => {
                       "annotations": {
                         "expected": "a value with a length of at most 2",
                         "~structural": true,
-                        "arbitrary": {
+                        "toCodecArbitrary": {
                           "constraint": {
                             "maxLength": 2
                           }
@@ -4090,10 +4087,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -4128,10 +4124,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -4145,9 +4140,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -4183,10 +4178,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -4200,9 +4194,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -4263,9 +4257,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -4279,10 +4273,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -4317,10 +4310,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -4391,10 +4383,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "a finite number",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "noInfinity": true,
-                        "noNaN": true
+                        "number": "finite"
                       }
                     }
                   },
@@ -4442,9 +4433,9 @@ describe("fromJsonSchemaDocument", () => {
                   },
                   "annotations": {
                     "expected": "an integer",
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
-                        "integer": true
+                        "number": "integer"
                       }
                     }
                   },
@@ -4678,12 +4669,7 @@ describe("fromJsonSchemaDocument", () => {
                     "payload": null
                   },
                   "annotations": {
-                    "expected": "an array with unique items",
-                    "arbitrary": {
-                      "constraint": {
-                        "unique": true
-                      }
-                    }
+                    "expected": "an array with unique items"
                   },
                   "aborted": false
                 }
@@ -4973,7 +4959,7 @@ describe("fromJsonSchemaDocument", () => {
                   "annotations": {
                     "expected": "a value with a length of at least 1",
                     "~structural": true,
-                    "arbitrary": {
+                    "toCodecArbitrary": {
                       "constraint": {
                         "minLength": 1
                       }
@@ -5159,7 +5145,7 @@ describe("fromJsonSchemaDocument", () => {
                 "annotations": {
                   "expected": "a value with a length of at least 1",
                   "~structural": true,
-                  "arbitrary": {
+                  "toCodecArbitrary": {
                     "constraint": {
                       "minLength": 1
                     }

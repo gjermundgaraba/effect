@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema, SchemaAST, SchemaRepresentation } from "effect"
+import * as Arbitrary from "effect/unstable/arbitrary/Arbitrary"
 import { throws } from "../../utils/assert.ts"
 
 function makeStringProperty<const Name>(name: Name) {
@@ -69,7 +70,7 @@ describe("SchemaRepresentation.toJson", () => {
     )
   })
 
-  it("removes live callbacks from a custom filter", () => {
+  it("removes live callbacks and preserves JSON annotations from a custom filter", () => {
     const filter = Schema.makeFilter<string>(() => true, {
       description: "custom",
       callback: () => "live",
@@ -79,7 +80,8 @@ describe("SchemaRepresentation.toJson", () => {
         schemas: [Schema.Number.ast]
       },
       toCode: () => ({ runtime: "Custom" }),
-      toJsonSchema: () => ({ minLength: 1 })
+      toJsonSchema: () => ({ minLength: 1 }),
+      toCodecArbitrary: { constraint: { minLength: 1 } }
     }).abort()
 
     assert.deepStrictEqual(
@@ -95,7 +97,8 @@ describe("SchemaRepresentation.toJson", () => {
               schemas: [{ _tag: "Number", checks: [] }]
             },
             annotations: {
-              description: "custom"
+              description: "custom",
+              toCodecArbitrary: { constraint: { minLength: 1 } }
             },
             aborted: true
           }]
@@ -108,6 +111,7 @@ describe("SchemaRepresentation.toJson", () => {
   it("removes live callbacks from a custom declaration", () => {
     const schema = Schema.declare<string>((input): input is string => typeof input === "string", {
       description: "custom",
+      arbitrary: () => Arbitrary.schema(Schema.Literal("value")),
       representation: { id: "acme/schema/custom", payload: null },
       toCode: () => ({ runtime: "Custom", Type: "string" }),
       toJsonSchema: () => ({ type: "string" })
