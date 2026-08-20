@@ -1420,11 +1420,11 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every(Schema.is(Schema.Json)))
       }))
 
-    it.effect("prefers an explicit toCodecArbitrary over a built-in representation", () =>
+    it.effect("prefers an explicit toArbitrary over a built-in representation", () =>
       Effect.gen(function*() {
         const expected = "https://effect.website/custom"
         const schema = Schema.URL.annotate({
-          toCodecArbitrary: () =>
+          toArbitrary: () =>
             Schema.link<URL>()(
               Schema.Literal(expected),
               SchemaTransformation.transform<globalThis.URL, typeof expected>({
@@ -1451,16 +1451,16 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every(Schema.is(schema)))
       }))
 
-    it.effect("prefers toCodecArbitrary and passes normalized constraints without Order", () =>
+    it.effect("prefers toArbitrary and passes normalized constraints without Order", () =>
       Effect.gen(function*() {
-        let received: Schema.Annotations.ToCodecArbitrary.GenerationConstraint<number> | undefined
+        let received: Schema.Annotations.ToArbitrary.GenerationConstraint<number> | undefined
         const declaration = Schema.declare<number>((input): input is number => typeof input === "number", {
           toCodec: () =>
             Schema.link<number>()(
               Schema.Literal(99),
               SchemaTransformation.transform<number, 99>({ decode: (value) => value, encode: () => 99 })
             ),
-          toCodecArbitrary: ({ constraint }) => {
+          toArbitrary: ({ constraint }) => {
             received = constraint
             return Schema.link<number>()(
               Schema.Int.check(Schema.isBetween({
@@ -1484,23 +1484,23 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every((value) => value > 1 && value <= 4))
       }))
 
-    it("rejects contradictory generation constraints before invoking toCodecArbitrary", () => {
+    it("rejects contradictory generation constraints before invoking toArbitrary", () => {
       let invoked = false
       const declaration = Schema.declare<number>((input): input is number => typeof input === "number", {
-        toCodecArbitrary: () => {
+        toArbitrary: () => {
           invoked = true
           return Schema.link<number>()(Schema.Number, SchemaTransformation.passthrough())
         }
       }).check(
-        Schema.makeFilter(() => true, { toCodecArbitrary: { constraint: { minLength: 2 } } }),
-        Schema.makeFilter(() => true, { toCodecArbitrary: { constraint: { maxLength: 1 } } })
+        Schema.makeFilter(() => true, { toArbitrary: { constraint: { minLength: 2 } } }),
+        Schema.makeFilter(() => true, { toArbitrary: { constraint: { maxLength: 1 } } })
       )
 
       assert.throws(() => Arbitrary.schema(declaration), /Unable to derive an arbitrary for constraints/)
       assert.isFalse(invoked)
     })
 
-    it.effect("derives mutually recursive declarations through toCodecArbitrary", () =>
+    it.effect("derives mutually recursive declarations through toArbitrary", () =>
       Effect.gen(function*() {
         interface A {
           readonly _tag: "A"
@@ -1515,7 +1515,7 @@ describe("Arbitrary", () => {
         A = Schema.declare<A>(
           (input): input is A => typeof input === "object" && input !== null && (input as A)._tag === "A",
           {
-            toCodecArbitrary: () =>
+            toArbitrary: () =>
               Schema.link<A>()(
                 Schema.Struct({
                   _tag: Schema.Literal("A"),
@@ -1528,7 +1528,7 @@ describe("Arbitrary", () => {
         B = Schema.declare<B>(
           (input): input is B => typeof input === "object" && input !== null && (input as B)._tag === "B",
           {
-            toCodecArbitrary: () =>
+            toArbitrary: () =>
               Schema.link<B>()(
                 Schema.Struct({
                   _tag: Schema.Literal("B"),
@@ -1588,7 +1588,7 @@ describe("Arbitrary", () => {
       Effect.gen(function*() {
         const started = yield* Deferred.make<void>()
         const schema = Schema.declare<number>((input): input is number => typeof input === "number", {
-          toCodecArbitrary: () =>
+          toArbitrary: () =>
             Schema.link<number>()(
               Schema.Literal(1),
               SchemaTransformation.transformOrFail<number, 1>({
@@ -1652,11 +1652,11 @@ describe("Arbitrary", () => {
       Effect.gen(function*() {
         const hashSet = Schema.HashSet(Schema.Int).check(Schema.makeFilter(
           (value: HashSet.HashSet<number>) => HashSet.size(value) === 3,
-          { toCodecArbitrary: { constraint: { minSize: 3, maxSize: 3 } } }
+          { toArbitrary: { constraint: { minSize: 3, maxSize: 3 } } }
         ))
         const hashMap = Schema.HashMap(Schema.Literals(["a", "b", "c"]), Schema.Boolean).check(Schema.makeFilter(
           (value: HashMap.HashMap<string, boolean>) => HashMap.size(value) === 3,
-          { toCodecArbitrary: { constraint: { minSize: 3, maxSize: 3 } } }
+          { toArbitrary: { constraint: { minSize: 3, maxSize: 3 } } }
         ))
         const schemas: ReadonlyArray<readonly [Schema.Top, (value: any) => number]> = [
           [Schema.Chunk(Schema.Int).check(Schema.isLengthBetween(3, 3)), Chunk.size],
@@ -2591,7 +2591,7 @@ describe("Arbitrary", () => {
       Effect.gen(function*() {
         const started = yield* Deferred.make<void>()
         const schema = Schema.declare<number>((input): input is number => typeof input === "number", {
-          toCodecArbitrary: () =>
+          toArbitrary: () =>
             Schema.link<number>()(
               Schema.Literal(1),
               SchemaTransformation.transformOrFail<number, 1>({

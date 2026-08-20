@@ -148,7 +148,7 @@ describe("SchemaRepresentation.fromJsonSchemaMultiDocument", () => {
               identifier: "A",
               expected: "a value with a length of at least 1",
               "~structural": true,
-              toCodecArbitrary: { constraint: { minLength: 1 } }
+              toArbitrary: { constraint: { minLength: 1 } }
             },
             aborted: false
           }]
@@ -184,7 +184,7 @@ describe("SchemaRepresentation.fromJsonSchemaMultiDocument", () => {
             annotations: {
               identifier: "A",
               expected: "a finite number",
-              toCodecArbitrary: { constraint: { number: "finite" } }
+              toArbitrary: { constraint: { number: "finite" } }
             },
             aborted: false
           }]

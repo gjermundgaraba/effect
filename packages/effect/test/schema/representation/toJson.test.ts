@@ -81,7 +81,7 @@ describe("SchemaRepresentation.toJson", () => {
       },
       toCode: () => ({ runtime: "Custom" }),
       toJsonSchema: () => ({ minLength: 1 }),
-      toCodecArbitrary: { constraint: { minLength: 1 } }
+      toArbitrary: { constraint: { minLength: 1 } }
     }).abort()
 
     assert.deepStrictEqual(
@@ -98,7 +98,7 @@ describe("SchemaRepresentation.toJson", () => {
             },
             annotations: {
               description: "custom",
-              toCodecArbitrary: { constraint: { minLength: 1 } }
+              toArbitrary: { constraint: { minLength: 1 } }
             },
             aborted: true
           }]

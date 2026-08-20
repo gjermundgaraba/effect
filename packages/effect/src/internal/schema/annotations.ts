@@ -71,7 +71,7 @@ export const annotationExcludedKeys = new Set([
   STRUCTURAL_ANNOTATION_KEY,
   "representation",
   "arbitrary",
-  "toCodecArbitrary",
+  "toArbitrary",
   "brands",
   "toJsonSchema",
   "toCode",

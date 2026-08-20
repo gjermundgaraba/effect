@@ -162,7 +162,7 @@ const UserIdSchema = Schema.instanceOf(UserId, {
 })
 ```
 
-The new `toCodecArbitrary` annotation describes a generatable representation as a Schema `Link`:
+The `toArbitrary` annotation keeps its name but now describes a generatable representation as a Schema `Link`:
 
 ```ts
 import { Schema, SchemaTransformation } from "effect"
@@ -175,7 +175,7 @@ class UserId {
 }
 
 const UserIdSchema = Schema.instanceOf(UserId, {
-  toCodecArbitrary: () =>
+  toArbitrary: () =>
     Schema.link<UserId>()(
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 })),
       SchemaTransformation.transform({
@@ -186,13 +186,13 @@ const UserIdSchema = Schema.instanceOf(UserId, {
 })
 ```
 
-Before adding `toCodecArbitrary`, check whether the declaration already has a useful `toCodecJson` or `toCodec`.
+Before adding `toArbitrary`, check whether the declaration already has a useful `toCodecJson` or `toCodec`.
 Native derivation falls back to those canonical codecs automatically. Add an arbitrary-specific Link only when the
 canonical representation is opaque or generates valid values too rarely.
 
 The migration changes where generation logic lives:
 
-| Previous `toArbitrary`                         | New `toCodecArbitrary`                                         |
+| Legacy contract                                | Native contract                                                |
 | ---------------------------------------------- | -------------------------------------------------------------- |
 | Returns a `fast-check.Arbitrary`               | Returns a `SchemaAST.Link` through `Schema.link`.              |
 | Receives generated arbitrary type parameters   | Receives decoded Schema type parameters.                       |
@@ -229,12 +229,12 @@ The factory is evaluated eagerly by `Arbitrary.schema(Person)`. It does not rece
 constraints, or type-parameter Schemas. All checks attached to `Name`, including checks added after the annotation,
 remain authoritative and are applied once as residual filters.
 
-This annotation differs from `toCodecArbitrary`: use `arbitrary` for an application-owned replacement distribution and
-`toCodecArbitrary` for a reusable constructive representation of an opaque declaration.
+This annotation differs from `toArbitrary`: use `arbitrary` for an application-owned replacement distribution and
+`toArbitrary` for a reusable constructive representation of an opaque declaration.
 
 ### Custom Filter Metadata
 
-The old `arbitrary` filter annotation has been replaced by `toCodecArbitrary`. Ordinary custom filters continue to
+The old `arbitrary` filter annotation has been replaced by `toArbitrary`. Ordinary custom filters continue to
 work as residual filters without generation metadata:
 
 ```ts
@@ -248,7 +248,7 @@ const Even = Schema.Int.check(
 Residual filtering is bounded, so a very selective or impossible predicate may produce `SampleError` or `Exhausted`.
 
 If the previous annotation supplied a recognized constructive constraint, move it under
-`toCodecArbitrary.constraint` and adapt its shape. The predicate remains authoritative:
+`toArbitrary.constraint` and adapt its shape. The predicate remains authoritative:
 
 ```ts
 import { Order, Schema } from "effect"
@@ -257,7 +257,7 @@ const Positive = Schema.Number.check(
   Schema.makeFilter(
     (value) => value > 0,
     {
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           order: Order.Number,
           minimum: 0,
@@ -288,7 +288,7 @@ Choose the cardinality field that matches the Schema domain: `minLength` and `ma
 
 The Schema-local `arbitrary` factory is a complete replacement, not a constructive constraint hint. For an opaque
 declaration that needs a reusable statistically better source domain, express that source as a Schema Link with
-`toCodecArbitrary`.
+`toArbitrary`.
 
 ## Migrating `@effect/vitest`
 
@@ -361,8 +361,8 @@ Migration is not only an import rename. Review the following differences:
    structured result.
 5. Rename `@effect/vitest` options from `fastCheck` to `arbitrary` and convert `numRuns` to `runs`.
 6. Replace raw fast-check inputs in `@effect/vitest` with Schemas or native Arbitraries.
-7. Remove old `toArbitrary` and filter-level `arbitrary` annotations. Add `toCodecArbitrary` where canonical codecs do
-   not provide a suitable generation representation, or use the new Schema-local `arbitrary` factory for a complete
+7. Migrate declaration-level `toArbitrary` callbacks to the Link-returning contract and replace old filter-level
+   `arbitrary` annotations with `toArbitrary`. Use the new Schema-local `arbitrary` factory only for a complete
    application-owned replacement distribution.
 8. Re-run properties with the native engine and record new replay tokens or explicit regression examples.
 9. Review discard limits for selective custom filters.

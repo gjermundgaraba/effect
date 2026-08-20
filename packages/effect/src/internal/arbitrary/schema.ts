@@ -17,8 +17,8 @@ import * as InternalRecord from "../record.ts"
 import * as Model from "./model.ts"
 import * as Regexp from "./regexp.ts"
 
-type Constraint = Schema.Annotations.ToCodecArbitrary.Constraint<any>
-type GenerationConstraint = Schema.Annotations.ToCodecArbitrary.GenerationConstraint<any>
+type Constraint = Schema.Annotations.ToArbitrary.Constraint<any>
+type GenerationConstraint = Schema.Annotations.ToArbitrary.GenerationConstraint<any>
 
 interface ArrayOptions<in A> {
   readonly minLength?: number | undefined
@@ -149,8 +149,8 @@ function mergeConstraint(self: Constraint | undefined, that: Constraint): Constr
     : that.patterns === undefined
     ? self.patterns
     : [...self.patterns, ...that.patterns] as [
-      Schema.Annotations.ToCodecArbitrary.Pattern,
-      ...Array<Schema.Annotations.ToCodecArbitrary.Pattern>
+      Schema.Annotations.ToArbitrary.Pattern,
+      ...Array<Schema.Annotations.ToArbitrary.Pattern>
     ]
   const number = self?.number === "integer" || that.number === "integer"
     ? "integer"
@@ -180,7 +180,7 @@ function collectChecks(checks: SchemaAST.Checks | undefined, inherited: Constrai
   let constraint = inherited
   const filters: Array<SchemaAST.Filter<any>> = []
   const visit = (check: SchemaAST.Check<any>): void => {
-    const next = check.annotations?.toCodecArbitrary?.constraint
+    const next = check.annotations?.toArbitrary?.constraint
     if (next !== undefined) constraint = mergeConstraint(constraint, next)
     if (check._tag === "Filter") {
       filters.push(check)
@@ -271,7 +271,7 @@ function bigDecimalMaximumAtScale(
 }
 
 function bigDecimalSchema(
-  constraint: Schema.Annotations.ToCodecArbitrary.GenerationConstraint<BigDecimal.BigDecimal> | undefined
+  constraint: Schema.Annotations.ToArbitrary.GenerationConstraint<BigDecimal.BigDecimal> | undefined
 ): Schema.Codec<{ readonly value: bigint; readonly scale: number }> {
   if (constraint?.minimum === undefined && constraint?.maximum === undefined) {
     return Schema.Struct({
@@ -302,7 +302,7 @@ function bigDecimalSchema(
 }
 
 function dateTimeBounds<T extends { readonly epochMilliseconds: number }>(
-  constraint: Schema.Annotations.ToCodecArbitrary.GenerationConstraint<T> | undefined,
+  constraint: Schema.Annotations.ToArbitrary.GenerationConstraint<T> | undefined,
   domainMinimum: number,
   domainMaximum: number
 ): readonly [minimum: number, maximum: number] {
@@ -345,7 +345,7 @@ function arraySchema<S extends Schema.Constraint>(
   if (uniqueBy !== undefined) {
     schema = schema.check(Schema.makeFilter(
       (values) => values.every(makeUniqueAdderBy(uniqueBy)),
-      { toCodecArbitrary: { constraint: { uniqueBy } } }
+      { toArbitrary: { constraint: { uniqueBy } } }
     ))
   }
   return schema
@@ -1883,7 +1883,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
     validateConstraint(constraint, path)
     const typeParameters = ast.typeParameters.map((parameter, index) => recur(parameter, [...path, index]))
     const parameters = ast.typeParameters.map((parameter) => Schema.make(SchemaAST.toType(parameter)))
-    const getArbitrary = ast.annotations?.toCodecArbitrary
+    const getArbitrary = ast.annotations?.toArbitrary
     let link: SchemaAST.Link
     if (typeof getArbitrary === "function") {
       link = getArbitrary({

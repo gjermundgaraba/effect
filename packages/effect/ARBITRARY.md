@@ -359,18 +359,18 @@ recursion-specific annotation.
 
 For a `Schema.declare` or another opaque declaration, the compiler resolves a generation representation in this order:
 
-1. an explicit `toCodecArbitrary`;
+1. an explicit `toArbitrary`;
 2. a compiler-owned representation for an Effect built-in;
 3. `toCodecJson`;
 4. `toCodec`.
 
-Most declarations with a useful canonical codec need no arbitrary-specific annotation. Add `toCodecArbitrary` only
+Most declarations with a useful canonical codec need no arbitrary-specific annotation. Add `toArbitrary` only
 when the canonical representation is opaque or is statistically unsuitable for generation.
 
 If a `toCodecJson` annotation is present but returns `undefined`, the declaration is explicitly JSON-canonical and
 opaque. Derivation fails rather than falling through to `toCodec`.
 
-`toCodecArbitrary` returns a Schema `Link`, not an `Arbitrary`. The source Schema describes a representation that can
+`toArbitrary` returns a Schema `Link`, not an `Arbitrary`. The source Schema describes a representation that can
 be generated constructively, and the transformation decodes that representation into the declaration type:
 
 ```ts
@@ -384,7 +384,7 @@ class UserId {
 }
 
 const UserIdSchema = Schema.instanceOf(UserId, {
-  toCodecArbitrary: () =>
+  toArbitrary: () =>
     Schema.link<UserId>()(
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 })),
       SchemaTransformation.transform({
@@ -545,18 +545,18 @@ size even when the public types remain unchanged.
 
 ### Declarations and Local Overrides
 
-- Declaration representations resolve in the order explicit `toCodecArbitrary`, compiler-owned Effect built-in,
+- Declaration representations resolve in the order explicit `toArbitrary`, compiler-owned Effect built-in,
   `toCodecJson`, then `toCodec`.
   `toCodecJson() === undefined` means that the declaration is JSON-canonical but still opaque, so resolution stops and
   derivation fails instead of silently choosing another codec.
-- `toCodecArbitrary` returns a Schema `Link`. Its source is generated constructively, its decode may reject, and the
+- `toArbitrary` returns a Schema `Link`. Its source is generated constructively, its decode may reject, and the
   original declaration remains authoritative. Invalid roots are bounded discards; invalid shrink nodes are omitted and
   valid descendants are promoted.
 - The callback receives decoded type parameters and normalized constraints. Compiler-owned built-in representations,
   including Map, Set, HashMap, HashSet, and Chunk policies, stay private to Arbitrary. `Schema.Graph` keeps its explicit
   declaration-local generation Link.
 - The compiler may use `Order` while merging bounds, but removes it before passing the flattened constraint to a
-  `toCodecArbitrary` callback. Link authors own the semantic compatibility of their representation; the original
+  `toArbitrary` callback. Link authors own the semantic compatibility of their representation; the original
   declaration checks turn incompatible outputs into bounded discards.
 - Decode-only generation Links use `SchemaGetter.forbiddenEncoding`; generation never invokes their encode side.
 - The Schema-local `arbitrary` annotation is a zero-argument factory evaluated eagerly during derivation. The outermost

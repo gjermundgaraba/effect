@@ -23,18 +23,19 @@ evaluated eagerly during derivation, all checks on the annotated node remain aut
 factories are rejected explicitly. The compiler resolves the outermost factory in a check chain and supports clearing
 an inner override with `arbitrary: undefined`.
 
-Add the experimental `Schema.Annotations.toCodecArbitrary` hooks. Declarations can provide a Schema Link optimized for
-generation, while filters can contribute native semantic constraints. The callback receives decoded type parameters
-and normalized constraints. Built-in Map, Set, HashMap, HashSet, and Chunk representations are implemented privately
-by the Arbitrary compiler, including key-based Map uniqueness. Efficient representations
+Add the experimental Schema `toArbitrary` annotations and their `Schema.Annotations.ToArbitrary` types. Declarations
+can provide a Schema Link optimized for generation, while filters can contribute native semantic constraints. The
+callback receives decoded type parameters and normalized constraints. Built-in Map, Set, HashMap, HashSet, and Chunk
+representations are implemented privately by the Arbitrary compiler, including key-based Map uniqueness. Efficient representations
 for Effect-owned JSON, RegExp, URL, Date, BigDecimal,
 date-time, time-zone, and byte-array declarations remain private to the Arbitrary compiler, keeping their generation
 sources and decoders out of production Schema bundles without exposing an arbitrary builder, registry, or second AST.
 
 Add `SchemaGetter.forbiddenEncoding`, a reusable getter for the encode side of decode-only Schema transformations.
 
-Remove the fast-check bridge from the `effect` package, including `Schema.toArbitrary`,
-`Schema.Annotations.ToArbitrary`, and `effect/testing/FastCheck`. The `effect` package no longer depends on fast-check.
+Remove the fast-check bridge from the `effect` package, including `Schema.toArbitrary` and
+`effect/testing/FastCheck`. Replace the legacy `Schema.Annotations.ToArbitrary` callback contract with the native
+Schema-first types. The `effect` package no longer depends on fast-check.
 
 Migrate `TestSchema.Asserts.verifyLosslessTransformation` and `TestSchema.Asserts.arbitrary().verifyGeneration` to the
 native runner. Both methods now accept native check options directly, bound unsuccessful generation, and include the

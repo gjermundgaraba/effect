@@ -74,7 +74,7 @@ describe("Arbitrary", () => {
     Schema.String.annotate({ arbitrary: () => Arbitrary.schema(Schema.Number) })
   })
 
-  it("types toCodecArbitrary inputs from the declaration target and decoded type parameters", () => {
+  it("types toArbitrary inputs from the declaration target and decoded type parameters", () => {
     interface Box {
       readonly value: number
     }
@@ -83,10 +83,10 @@ describe("Arbitrary", () => {
       [Schema.NumberFromString],
       hole(),
       {
-        toCodecArbitrary: (input) => {
+        toArbitrary: (input) => {
           expect(input.typeParameters).type.toBe<readonly [Schema.Codec<number>]>()
           expect(input.constraint).type.toBe<
-            Schema.Annotations.ToCodecArbitrary.GenerationConstraint<Box> | undefined
+            Schema.Annotations.ToArbitrary.GenerationConstraint<Box> | undefined
           >()
           return hole<SchemaAST.Link>()
         }

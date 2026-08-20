@@ -6775,7 +6775,7 @@ export function isTrimmed(annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: "Schema.isTrimmed()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: TRIMMED_PATTERN, flags: "" }]
         }
@@ -7313,7 +7313,7 @@ export function isStartsWith(startsWith: string, annotations?: Annotations.Filte
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: `Schema.isStartsWith(${format(startsWith)})` }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: regExp.source, flags: regExp.flags }]
         }
@@ -7367,7 +7367,7 @@ export function isEndsWith(endsWith: string, annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: `Schema.isEndsWith(${format(endsWith)})` }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: regExp.source, flags: regExp.flags }]
         }
@@ -7422,7 +7422,7 @@ export function isIncludes(includes: string, annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: `Schema.isIncludes(${format(includes)})` }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: regExp.source, flags: regExp.flags }]
         }
@@ -7478,7 +7478,7 @@ export function isUppercased(annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: "Schema.isUppercased()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: UPPERCASED_PATTERN, flags: "" }]
         }
@@ -7532,7 +7532,7 @@ export function isLowercased(annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: "Schema.isLowercased()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: LOWERCASED_PATTERN, flags: "" }]
         }
@@ -7586,7 +7586,7 @@ export function isCapitalized(annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: "Schema.isCapitalized()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: CAPITALIZED_PATTERN, flags: "" }]
         }
@@ -7640,7 +7640,7 @@ export function isUncapitalized(annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ pattern: regExp.source }),
       toCode: () => ({ runtime: "Schema.isUncapitalized()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: UNCAPITALIZED_PATTERN, flags: "" }]
         }
@@ -7742,7 +7742,7 @@ export function makeIsGreaterThan<T>(options: {
       (input) => gt(input, exclusiveMinimum),
       {
         expected: `a value greater than ${formatter(exclusiveMinimum)}`,
-        toCodecArbitrary: {
+        toArbitrary: {
           constraint: {
             order: options.order,
             minimum: exclusiveMinimum,
@@ -7775,7 +7775,7 @@ export function makeIsGreaterThanOrEqualTo<T>(options: {
       (input) => gte(input, minimum),
       {
         expected: `a value greater than or equal to ${formatter(minimum)}`,
-        toCodecArbitrary: {
+        toArbitrary: {
           constraint: {
             order: options.order,
             minimum
@@ -7807,7 +7807,7 @@ export function makeIsLessThan<T>(options: {
       (input) => lt(input, exclusiveMaximum),
       {
         expected: `a value less than ${formatter(exclusiveMaximum)}`,
-        toCodecArbitrary: {
+        toArbitrary: {
           constraint: {
             order: options.order,
             maximum: exclusiveMaximum,
@@ -7840,7 +7840,7 @@ export function makeIsLessThanOrEqualTo<T>(options: {
       (input) => lte(input, maximum),
       {
         expected: `a value less than or equal to ${formatter(maximum)}`,
-        toCodecArbitrary: {
+        toArbitrary: {
           constraint: {
             order: options.order,
             maximum
@@ -7891,7 +7891,7 @@ export function makeIsBetween<T>(deriveOptions: {
         expected: `a value between ${formatter(options.minimum)}${options.exclusiveMinimum ? " (excluded)" : ""} and ${
           formatter(options.maximum)
         }${options.exclusiveMaximum ? " (excluded)" : ""}`,
-        toCodecArbitrary: {
+        toArbitrary: {
           constraint: {
             order: deriveOptions.order,
             minimum: options.minimum,
@@ -8292,7 +8292,7 @@ export function isInt(annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ type: "integer" }),
       toCode: () => ({ runtime: "Schema.isInt()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           number: "integer"
         }
@@ -8856,7 +8856,7 @@ export function isMinLength(minLength: number, annotations?: Annotations.Filter)
       toJsonSchema: ({ type }) => type === "array" ? { minItems: minLength } : { minLength },
       toCode: () => ({ runtime: `Schema.isMinLength(${minLength})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           minLength
         }
@@ -8942,7 +8942,7 @@ export function isMaxLength(maxLength: number, annotations?: Annotations.Filter)
       toJsonSchema: ({ type }) => type === "array" ? { maxItems: maxLength } : { maxLength },
       toCode: () => ({ runtime: `Schema.isMaxLength(${maxLength})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           maxLength
         }
@@ -9012,7 +9012,7 @@ export function isLengthBetween(minimum: number, maximum: number, annotations?: 
           : { allOf: [{ minLength: minimum }, { maxLength: maximum }] },
       toCode: () => ({ runtime: `Schema.isLengthBetween(${minimum}, ${maximum})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           minLength: minimum,
           maxLength: maximum
@@ -9075,7 +9075,7 @@ export function isMinSize(minSize: number, annotations?: Annotations.Filter) {
       toJsonSchema: () => ({}),
       toCode: () => ({ runtime: `Schema.isMinSize(${minSize})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           minSize
         }
@@ -9136,7 +9136,7 @@ export function isMaxSize(maxSize: number, annotations?: Annotations.Filter) {
       toJsonSchema: () => ({}),
       toCode: () => ({ runtime: `Schema.isMaxSize(${maxSize})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           maxSize
         }
@@ -9201,7 +9201,7 @@ export function isSizeBetween(minimum: number, maximum: number, annotations?: An
       toJsonSchema: () => ({}),
       toCode: () => ({ runtime: `Schema.isSizeBetween(${minimum}, ${maximum})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           minSize: minimum,
           maxSize: maximum
@@ -9264,7 +9264,7 @@ export function isMinProperties(minProperties: number, annotations?: Annotations
       toJsonSchema: () => ({ minProperties }),
       toCode: () => ({ runtime: `Schema.isMinProperties(${minProperties})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           minProperties
         }
@@ -9324,7 +9324,7 @@ export function isMaxProperties(maxProperties: number, annotations?: Annotations
       toJsonSchema: () => ({ maxProperties }),
       toCode: () => ({ runtime: `Schema.isMaxProperties(${maxProperties})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           maxProperties
         }
@@ -9389,7 +9389,7 @@ export function isPropertiesLengthBetween(minimum: number, maximum: number, anno
       toJsonSchema: () => ({ minProperties: minimum, maxProperties: maximum }),
       toCode: () => ({ runtime: `Schema.isPropertiesLengthBetween(${minimum}, ${maximum})` }),
       [InternalAnnotations.STRUCTURAL_ANNOTATION_KEY]: true,
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           minProperties: minimum,
           maxProperties: maximum
@@ -9515,7 +9515,7 @@ export function isUnique<T>(annotations?: Annotations.Filter) {
       },
       toJsonSchema: () => ({ uniqueItems: true }),
       toCode: () => ({ runtime: "Schema.isUnique()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           uniqueBy: identity
         }
@@ -11178,7 +11178,7 @@ type GraphArbitraryRepresentation<N, E> = null | {
   readonly edges: ReadonlyArray<readonly [source: number, target: number, data: E]>
 }
 
-function graphToCodecArbitrary<N, E, T extends Graph_.Kind>(
+function graphToArbitrary<N, E, T extends Graph_.Kind>(
   type: T,
   node: Codec<N>,
   edge: Codec<E>
@@ -11296,7 +11296,7 @@ export function Graph<T extends Graph_.Kind, Node extends Constraint, Edge exten
             encode: (graph, options) => graphEncode(graph, type, options)
           })
         ),
-      toCodecArbitrary: ({ typeParameters: [node, edge] }) => graphToCodecArbitrary(type, node, edge),
+      toArbitrary: ({ typeParameters: [node, edge] }) => graphToArbitrary(type, node, edge),
       toEquivalence: ([node, edge]) => graphToEquivalence(node, edge),
       toFormatter: () => globalThis.String
     }
@@ -16293,7 +16293,7 @@ export declare namespace Annotations {
       | ((typeParameters: TypeParameters.Type<TypeParameters>) => SchemaAST.Link)
       | undefined
     /**
-     * Provides an alternate codec representation optimized for arbitrary generation.
+     * Provides a generatable representation for native arbitrary derivation.
      *
      * **Details**
      *
@@ -16306,7 +16306,7 @@ export declare namespace Annotations {
      *
      * @since 4.0.0
      */
-    readonly toCodecArbitrary?: ToCodecArbitrary.Declaration<T, TypeParameters> | undefined
+    readonly toArbitrary?: ToArbitrary.Declaration<T, TypeParameters> | undefined
     readonly toEquivalence?: ToEquivalence.Declaration<T, TypeParameters> | undefined
     readonly toFormatter?: ToFormatter.Declaration<T, TypeParameters> | undefined
     readonly toCode?: SchemaRepresentation.Generation.Declaration | undefined
@@ -16366,7 +16366,7 @@ export declare namespace Annotations {
      *
      * @since 4.0.0
      */
-    readonly toCodecArbitrary?: ToCodecArbitrary.Filter | undefined
+    readonly toArbitrary?: ToArbitrary.Filter | undefined
     /**
      * Marks the filter as *structural*, meaning it applies to the shape or
      * structure of the container (e.g., array length, object keys) rather than
@@ -16382,11 +16382,11 @@ export declare namespace Annotations {
   }
 
   /**
-   * Types used by native arbitrary derivation to select generation codecs and communicate normalized constraints.
+   * Types used to guide native arbitrary derivation through constraints and declaration representations.
    *
    * @since 4.0.0
    */
-  export namespace ToCodecArbitrary {
+  export namespace ToArbitrary {
     /**
      * Regular-expression source and flags used for constructive string generation.
      *
@@ -16450,7 +16450,7 @@ export declare namespace Annotations {
     }
 
     /**
-     * Input provided to a declaration's native arbitrary codec callback.
+     * Input provided to a declaration's native arbitrary callback.
      *
      * @category models
      * @since 4.0.0

@@ -3305,7 +3305,7 @@ export function isFinite(annotations?: Schema.Annotations.Filter) {
       },
       toJsonSchema: () => ({ type: "number" }),
       toCode: () => ({ runtime: "Schema.isFinite()" }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           number: "finite"
         }
@@ -3378,7 +3378,7 @@ export function isPattern(regExp: globalThis.RegExp, annotations?: Schema.Annota
         payload: { source, flags: regExp.flags }
       },
       toJsonSchema: () => ({ pattern: source }),
-      toCodecArbitrary: {
+      toArbitrary: {
         constraint: {
           patterns: [{ source: regExp.source, flags: regExp.flags }]
         }
