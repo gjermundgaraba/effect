@@ -532,7 +532,8 @@ size even when the public types remain unchanged.
   use of Effect `Random` cannot perturb generation.
 - Integer and BigInt ranges use exact rejection sampling. Numeric generation includes a run-dependent boundary bias;
   IEEE-754 numbers use a monotone bit index so signed zero, subnormal values, infinities, and NaN can participate in
-  generation and shrinking when allowed.
+  generation and shrinking when allowed. Supported `Order.Number` bounds retain NaN exactly when it satisfies the
+  merged bounds, while finite and integer constraints exclude it.
 - Unbounded Int and BigInt magnitude grows with size. Ordinary strings use printable ASCII plus an explicit JavaScript
   edge corpus; regex generation supports a defined subset and counts UTF-16 code units.
 - Exact probabilities, seeds-to-values, and shrink orders are implementation details. Low-level techniques derived from

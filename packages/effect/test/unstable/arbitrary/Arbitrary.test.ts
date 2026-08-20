@@ -866,6 +866,19 @@ describe("Arbitrary", () => {
         assert.isAtLeast(intermediate.length, values.length * 0.5)
       }))
 
+    it.effect("reaches NaN through a one-sided upper Number bound", () =>
+      Effect.gen(function*() {
+        const schema = Schema.Number.check(Schema.isLessThanOrEqualTo(0))
+        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(schema), {
+          count: 1_000,
+          maxDiscards: 0,
+          seed: "upper-bounded-number-nan"
+        })
+
+        assert.isTrue(values.every(Schema.is(schema)))
+        assert.isTrue(values.some(Number.isNaN))
+      }))
+
     it("rejects integer bounds outside the safe range", () => {
       assert.throws(
         () => Arbitrary.schema(Schema.Int.check(Schema.isGreaterThan(Number.MAX_SAFE_INTEGER))),
@@ -970,13 +983,16 @@ describe("Arbitrary", () => {
           Arbitrary.schema(Schema.Number.check(greaterThanOrEqualTo(Number.POSITIVE_INFINITY))),
           { count: 1, maxDiscards: 0, seed: "positive-infinity" }
         )
-        const [negative] = yield* Arbitrary.sampleEffect(
-          Arbitrary.schema(Schema.Number.check(lessThanOrEqualTo(Number.NEGATIVE_INFINITY))),
-          { count: 1, maxDiscards: 0, seed: "negative-infinity" }
+        const negativeSchema = Schema.Number.check(lessThanOrEqualTo(Number.NEGATIVE_INFINITY))
+        const negatives = yield* Arbitrary.sampleEffect(
+          Arbitrary.schema(negativeSchema),
+          { count: 20, maxDiscards: 0, seed: "negative-infinity" }
         )
 
         assert.strictEqual(positive, Number.POSITIVE_INFINITY)
-        assert.strictEqual(negative, Number.NEGATIVE_INFINITY)
+        assert.isTrue(negatives.every(Schema.is(negativeSchema)))
+        assert.include(negatives, Number.NEGATIVE_INFINITY)
+        assert.isTrue(negatives.some(Number.isNaN))
       }))
 
     it("rejects infinite intervals excluded by a finite constraint", () => {

@@ -8,7 +8,8 @@ fast-check. `Arbitrary.schema` derives an opaque arbitrary from the decoded Sche
 provides interruptible sampling with typed exhaustion, and `Arbitrary.checkEffect` returns structured property results.
 The initial implementation supports bounded discards, shrinking, replay, and recursive and mutually recursive Schemas.
 `SampleError` and `Exhausted` include the effective seed so discarded runs remain reproducible even when the caller did
-not provide one. `Arbitrary.isArbitrary` identifies values through the module's nominal protocol.
+not provide one. `Arbitrary.isArbitrary` identifies values through the module's nominal protocol. Numeric constraints
+retain `NaN` when it is accepted by their supported `Order.Number` bounds.
 
 Add `Arbitrary.map`, `Arbitrary.flatMap`, `Arbitrary.filter`, `Arbitrary.filterMap`, and `Arbitrary.all` for composing
 derived Arbitraries without exposing a second catalog of primitive constructors. Filtering remains bounded and

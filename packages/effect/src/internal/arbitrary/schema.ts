@@ -1362,7 +1362,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
           : Model.makeRandomNumber(
             numberMinimum,
             numberMaximum,
-            constraint?.number === undefined && bounds.minimum === undefined && bounds.maximum === undefined
+            constraint?.number === undefined && bounds.minimum === undefined
           )
         let integerMinimum: number | undefined
         let integerMaximum: number | undefined
