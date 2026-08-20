@@ -323,11 +323,15 @@ describe("property failures", () => {
   const pureDefectValues: Array<number> = []
   const effectDefectValues: Array<number> = []
   let interruptedRuns = 0
+  let timeoutPropertyStarted = false
+  let timeoutPropertyReleased = false
 
   afterAll(() => {
     assert.deepStrictEqual(pureDefectValues, [8, 1])
     assert.deepStrictEqual(effectDefectValues, [8, 1])
     assert.strictEqual(interruptedRuns, 1)
+    assert.isTrue(timeoutPropertyStarted)
+    assert.isTrue(timeoutPropertyReleased)
   })
 
   it.prop(
@@ -359,5 +363,22 @@ describe("property failures", () => {
       return Effect.interrupt
     },
     { fails: true, arbitrary: { runs: 1, seed: "assertion-shrink" } }
+  )
+
+  it.effect.prop(
+    "interrupts property checking on timeout",
+    [Schema.Literal("value")],
+    () =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          timeoutPropertyStarted = true
+        }),
+        () => Effect.never,
+        () =>
+          Effect.sync(() => {
+            timeoutPropertyReleased = true
+          })
+      ),
+    { fails: true, timeout: 10, arbitrary: { runs: 1, maxDiscards: 0, seed: "property-timeout" } }
   )
 })

@@ -37,6 +37,10 @@ Property tests shrink callbacks that return `false`, throw, or complete with a n
 includes failed assertions, typed failures, and defects. Effect interruption still interrupts the test. Returning
 normally with any value other than `false`, including `void`, passes for that generated input.
 
+The Vitest `timeout` interrupts the Effect fiber running property generation, evaluation, and shrinking. Effect
+finalizers run during the interruption, which is reported as a test timeout rather than a property falsification. As
+with other Effect programs, a timeout cannot preempt a synchronous JavaScript callback that does not return.
+
 ## Writing Tests with `it.effect`
 
 Here's how to use `it.effect` to write your tests:

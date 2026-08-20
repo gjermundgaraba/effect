@@ -397,6 +397,10 @@ Effect failure. Typed failures, assertion defects, and other defects are therefo
 input. Effect interruption remains an interruption and is not converted into a falsification. A property that
 returns normally with any value other than `false`, including `void`, passes for that generated input.
 
+The Vitest `timeout` interrupts the Effect fiber running property generation, evaluation, and shrinking. Effect
+finalizers run during the interruption, which remains a test timeout rather than becoming a property falsification.
+Because interruption is cooperative, a timeout cannot preempt a synchronous JavaScript callback that does not return.
+
 ## Advantages of the Native Implementation
 
 The native implementation gives Effect ownership of the public model, generation semantics, and runner.
