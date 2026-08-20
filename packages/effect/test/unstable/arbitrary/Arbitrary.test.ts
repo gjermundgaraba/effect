@@ -1091,6 +1091,28 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every(Schema.is(schema)))
       }))
 
+    it.effect("constructively selects optional properties affordable by the recursion budget", () =>
+      Effect.gen(function*() {
+        interface Node {
+          readonly next: null | Node
+        }
+        const Node: Schema.Codec<Node> = Schema.Struct({
+          next: Schema.suspend(() => Schema.Union([Schema.Null, Node]))
+        })
+        const schema = Schema.Struct({
+          cheap: Schema.optionalKey(Schema.Null),
+          recursive: Schema.optionalKey(Node)
+        }).check(Schema.isPropertiesLengthBetween(1, 1))
+        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(schema), {
+          count: 100,
+          maxDiscards: 0,
+          seed: "optional-property-budget",
+          size: 0
+        })
+
+        assert.isTrue(values.every((value) => "cheap" in value && !("recursive" in value)))
+      }))
+
     it.effect("shrinks Record values before keys while preserving key uniqueness", () =>
       Effect.gen(function*() {
         const schema = Schema.Record(

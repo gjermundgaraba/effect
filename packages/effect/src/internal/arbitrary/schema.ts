@@ -1704,6 +1704,9 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
     if (maximum !== undefined && maximum < required.length || indexes.length === 0 && minimum > properties.length) {
       throw arbitraryError("object property constraints", path)
     }
+    const needed = Math.max(0, minimum - required.length)
+    const minOptional = indexes.length === 0 ? needed : 0
+    const fallbackOptionalCount = Math.min(optional.length, needed)
     const dependencies = [
       ...properties.map((property) => property.compiled),
       ...indexes.flatMap((index) => [index.parameter, index.value])
@@ -1712,12 +1715,11 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
       dependencies,
       () => {
         const requiredCost = sumCosts(required.map((property) => property.compiled.minCost))
-        const need = Math.max(0, minimum - required.length)
         const optionalCosts = optional.map((property) => property.compiled.minCost).sort((a, b) => a - b)
-        if (need <= optionalCosts.length) return requiredCost + sumCosts(optionalCosts.slice(0, need))
+        if (needed <= optionalCosts.length) return requiredCost + sumCosts(optionalCosts.slice(0, needed))
         if (indexes.length === 0) return infinity
         const indexCost = Math.min(...indexes.map((index) => index.parameter.minCost + index.value.minCost))
-        return requiredCost + sumCosts(optionalCosts) + (need - optionalCosts.length) * indexCost
+        return requiredCost + sumCosts(optionalCosts) + (needed - optionalCosts.length) * indexCost
       },
       (state) => {
         if (!state.shrinks && optional.length === 0 && indexes.length === 0) {
@@ -1726,18 +1728,26 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
         const currentMaximum = Math.max(minimum, required.length, state.size)
         const upper = maximum === undefined ? currentMaximum : Math.min(maximum, currentMaximum)
         const maxOptional = Math.min(optional.length, upper - required.length)
-        const minOptional = indexes.length === 0 ? Math.max(0, minimum - required.length) : 0
-        const optionalCount = Model.randomInt(state, minOptional, maxOptional)
-        const selectedOptional = optionalCount === 0 ? [] : Model.shuffle(state, optional).slice(0, optionalCount)
-        const named = [...required, ...selectedOptional]
-        const minimumIndexes = Math.max(0, minimum - named.length)
-        const maximumIndexes = indexes.length === 0
-          ? 0
-          : upper - named.length
         const minimumIndexCost = indexes.length === 0
           ? infinity
           : Math.min(...indexes.map((index) => index.parameter.minCost + index.value.minCost))
-        const namedCost = sumCosts(named.map((property) => property.compiled.minCost))
+        const optionalCount = Model.randomInt(state, minOptional, maxOptional)
+        const shuffledOptional = optionalCount === 0 ? undefined : Model.shuffle(state, optional)
+        let selectedOptional = optionalCount === 0 ? [] : shuffledOptional!.slice(0, optionalCount)
+        let named = [...required, ...selectedOptional]
+        let minimumIndexes = Math.max(0, minimum - named.length)
+        let namedCost = sumCosts(named.map((property) => property.compiled.minCost))
+        if (namedCost + (minimumIndexes === 0 ? 0 : minimumIndexes * minimumIndexCost) > state.budget.remaining) {
+          selectedOptional = (shuffledOptional ?? Model.shuffle(state, optional))
+            .sort((a, b) => a.compiled.minCost - b.compiled.minCost)
+            .slice(0, fallbackOptionalCount)
+          named = [...required, ...selectedOptional]
+          minimumIndexes = Math.max(0, minimum - named.length)
+          namedCost = sumCosts(named.map((property) => property.compiled.minCost))
+        }
+        const maximumIndexes = indexes.length === 0
+          ? 0
+          : upper - named.length
         const affordableIndexes = minimumIndexCost === 0
           ? maximumIndexes
           : minimumIndexCost === infinity

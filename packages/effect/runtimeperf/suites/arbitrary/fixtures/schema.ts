@@ -21,6 +21,20 @@ export const makeTreeSchema = (): Schema.Codec<Tree> => {
 
 export const makeConstrainedStringSchema = () => Schema.String.check(Schema.isMinLength(32), Schema.isMaxLength(32))
 
+const optionalInt = Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000 })))
+
+export const makeOptionalStructSchema = () =>
+  Schema.Struct({
+    a: optionalInt,
+    b: optionalInt,
+    c: optionalInt,
+    d: optionalInt,
+    e: optionalInt,
+    f: optionalInt,
+    g: optionalInt,
+    h: optionalInt
+  })
+
 export const regularExpression = /^(?:a|[B-D]{2}|[0-9]{3}){16}$/
 
 export const makeRegExpSchema = () => Schema.String.check(Schema.isPattern(regularExpression))

@@ -10,7 +10,8 @@ The initial implementation supports bounded discards, shrinking, replay, and rec
 `SampleError` and `Exhausted` include the effective seed so discarded runs remain reproducible even when the caller did
 not provide one. `Arbitrary.isArbitrary` identifies values through the module's nominal protocol. Numeric constraints
 retain `NaN` when it is accepted by their supported `Order.Number` bounds. Union derivation validates `oneOf`
-exclusivity and isolates lazy cross-member shrinking from unrelated random generation.
+exclusivity and isolates lazy cross-member shrinking from unrelated random generation. Object derivation keeps
+optional-property selection constructive when candidate fields have different recursive costs.
 
 Add `Arbitrary.map`, `Arbitrary.flatMap`, `Arbitrary.filter`, `Arbitrary.filterMap`, and `Arbitrary.all` for composing
 derived Arbitraries without exposing a second catalog of primitive constructors. Filtering remains bounded and
@@ -64,6 +65,7 @@ divided by Native latency, so higher is better.
 | Scenario                            | fast-check |  Native | Native speedup |
 | ----------------------------------- | ---------: | ------: | -------------: |
 | 32 recursive samples                |     150 µs |  104 µs |          1.45x |
+| 128 optional Struct samples         |     244 µs | 82.3 µs |          3.01x |
 | 128 constrained strings             |     742 µs | 49.7 µs |         14.86x |
 | RegExp derivation and first sample   |    13.4 ms | 30.8 µs |        429.02x |
 | 64 RegExp strings                    |     595 µs |  919 µs |          0.64x |

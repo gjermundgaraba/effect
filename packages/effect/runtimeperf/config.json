@@ -47,6 +47,17 @@
               "size": 32
             },
             {
+              "name": "optional-struct-sample-128-native",
+              "export": "optionalStructSample128",
+              "scenario": "arbitrary-optional-struct-sample-128",
+              "operation": "sample-optional-struct",
+              "astTags": [
+                "Objects",
+                "Number"
+              ],
+              "size": 128
+            },
+            {
               "name": "constrained-string-sample-128-native",
               "export": "constrainedStringSample128",
               "scenario": "arbitrary-constrained-string-sample-128",
@@ -379,6 +390,13 @@
               "scenario": "arbitrary-recursive-sample-32",
               "operation": "sample",
               "size": 32
+            },
+            {
+              "name": "optional-struct-sample-128-fast-check-v4",
+              "export": "optionalStructSample128",
+              "scenario": "arbitrary-optional-struct-sample-128",
+              "operation": "sample-optional-struct",
+              "size": 128
             },
             {
               "name": "constrained-string-sample-128-fast-check-v4",

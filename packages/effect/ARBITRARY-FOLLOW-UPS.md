@@ -15,27 +15,6 @@ Every production change must preserve the existing guarantees:
 - `Sample`, the shrink carrier, the PRNG, generation budgets, and compiler metadata remain private;
 - runtime performance and bundle cost are measured before and after the change.
 
-## Priority 1: Generation and shrinking quality
-
-### Question
-
-The runtime suite measures throughput but does not establish output quality. Audit semantic-class coverage, boundary
-frequency, collision and discard rates, entropy, and the quality of shrunk failures across representative Schema
-families.
-
-### Work
-
-1. Define deterministic quality probes for optional properties, recursive Schemas, and unique collections.
-2. Separate correctness invariants from distribution characteristics that are intentionally non-contractual.
-3. Change a generation algorithm only when a probe demonstrates a concrete quality or performance defect.
-
-### Exit gate
-
-- every probe states the property it measures and why that property matters;
-- permanent tests avoid freezing incidental exact frequencies or seed sequences;
-- runtime scenarios distinguish cold derivation from warm generation and shrinking;
-- any resulting production change passes the focused tests, package checks, runtime matrix, and bundle comparison.
-
 ## Conditional research
 
 These items are intentionally dormant until their trigger is observed.

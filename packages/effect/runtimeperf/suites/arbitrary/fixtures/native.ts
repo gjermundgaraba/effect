@@ -9,6 +9,7 @@ import {
   makeConstrainedStringSchema,
   makeDateTimeUtcSchema,
   makeDateTimeZonedSchema,
+  makeOptionalStructSchema,
   makeRareFilterSchema,
   makeRegExpSchema,
   makeTreeSchema,
@@ -57,6 +58,16 @@ export const recursiveSample32 = () => {
   return {
     run: () => Effect.runSync(program),
     validate: validateTrees(32, 90, 110)
+  }
+}
+
+export const optionalStructSample128 = () => {
+  const schema = makeOptionalStructSchema()
+  const arbitrary = Arbitrary.schema(schema)
+  const program = Arbitrary.sampleEffect(arbitrary, { count: 128, maxDiscards: 0, seed, size: 8 })
+  return {
+    run: () => Effect.runSync(program),
+    validate: validateSchemaValues(schema, 128)
   }
 }
 

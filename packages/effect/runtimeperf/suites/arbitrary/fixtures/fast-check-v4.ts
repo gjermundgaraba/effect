@@ -9,6 +9,7 @@ import {
   makeBigDecimalSchema,
   makeDateTimeUtcSchema,
   makeDateTimeZonedSchema,
+  makeOptionalStructSchema,
   regularExpression,
   validateNumbers,
   validateRegExpCoverage,
@@ -90,6 +91,18 @@ export const recursiveSample32 = () => {
   return {
     run: () => FastCheck.sample(arbitrary, { numRuns: 32, seed: recursiveSeed }),
     validate: validateTrees(32, 90, 110)
+  }
+}
+
+export const optionalStructSample128 = () => {
+  const schema = makeOptionalStructSchema()
+  const item = FastCheck.integer({ min: 0, max: 1_000 })
+  const arbitrary = FastCheck.record({ a: item, b: item, c: item, d: item, e: item, f: item, g: item, h: item }, {
+    requiredKeys: []
+  })
+  return {
+    run: () => FastCheck.sample(arbitrary, { numRuns: 128, seed }),
+    validate: validateSchemaValues(schema, 128)
   }
 }
 

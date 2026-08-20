@@ -542,8 +542,10 @@ size even when the public types remain unchanged.
 
 ### Structural Generation and Shrinking
 
-- Arrays remove optional or repeated structure before shrinking elements. Objects remove optional/index entries,
-  shrink values, then shrink generated keys while preserving key uniqueness.
+- Arrays remove optional or repeated structure before shrinking elements. Objects select optional properties without
+  favoring their declaration position. If recursive costs make the selected subset unaffordable, generation uses the
+  minimum-cost subset satisfying the property minimum rather than discarding an otherwise inhabitable object. Objects
+  remove optional/index entries, shrink values, then shrink generated keys while preserving key uniqueness.
 - Uniqueness is constructive and has bounded retries. A selector can project a Map entry to its key. Primitive values
   use JavaScript Set semantics, while objects use Effect `Hash` and `Equal`.
 - Schema unions select uniformly among members affordable under the current recursive budget. During shrinking they first
