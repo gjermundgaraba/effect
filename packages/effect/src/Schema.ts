@@ -16299,7 +16299,8 @@ export declare namespace Annotations {
      *
      * The callback receives decoded type-parameter schemas and normalized constraints for the declaration. The returned
      * Link is preferred over canonical codec annotations by the native arbitrary compiler. Generated representation
-     * values are decoded and checked against the declaration, so the Link may be partial.
+     * values are decoded and checked against the declaration, so the Link may be asynchronous or partial. As with the
+     * other `toCodec*` hooks, the Link cannot require additional services because the derived `Arbitrary` exposes none.
      *
      * This annotation is experimental and may change while native arbitrary generation remains unstable.
      *

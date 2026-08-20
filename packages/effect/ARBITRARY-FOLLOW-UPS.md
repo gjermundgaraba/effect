@@ -15,35 +15,7 @@ Every production change must preserve the existing guarantees:
 - `Sample`, the shrink carrier, the PRNG, generation budgets, and compiler metadata remain private;
 - runtime performance and bundle cost are measured before and after the change.
 
-## Priority 1: Declaration Link service requirements
-
-### Question
-
-`Arbitrary<A>` has no environment parameter, while decoding through a Declaration `Link` can in principle require
-services. Determine whether the existing compiler already excludes such Links or whether an environment requirement
-can escape into generation implicitly.
-
-### Preferred direction
-
-Keep `Arbitrary<A>` service-free unless a concrete use case justifies widening the public interface. Prefer rejecting
-an unsupported service-dependent Link during derivation over adding an environment parameter speculatively.
-
-### Work
-
-1. Construct the smallest Declaration whose generation Link requires a service.
-2. Trace its types and runtime behavior through derivation, sampling, shrinking, and replay.
-3. Decide where the service-free invariant can be enforced with the least additional interface.
-4. Document the supported boundary for third-party Declaration authors.
-
-### Exit gate
-
-- a focused regression test demonstrates the chosen behavior;
-- ordinary synchronous and Effectful service-free Links retain their current behavior;
-- Declaration decoding, interruption, shrinking, and replay tests pass;
-- no environment parameter is added without a separately approved use case;
-- runtime and bundle measurements show no unrelated regression.
-
-## Priority 2: Generation and shrinking quality
+## Priority 1: Generation and shrinking quality
 
 ### Question
 
