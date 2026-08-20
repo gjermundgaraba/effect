@@ -548,8 +548,10 @@ size even when the public types remain unchanged.
   use JavaScript Set semantics, while objects use Effect `Hash` and `Equal`.
 - Schema unions select uniformly among members affordable under the current recursive budget. During shrinking they first
   offer the earliest globally minimum-cost member when it is strictly cheaper than the selected member, then the
-  selected member's own shrink tree. Static arbitrary-level choice and weighted choice are not part of the current
-  interface.
+  selected member's own shrink tree. Lazy fallback generation uses an isolated PRNG state, so unrelated later product
+  members cannot change that shrink tree. `oneOf` candidates are validated against exclusive membership; overlaps are
+  bounded discards and invalid shrink nodes promote valid descendants. Static arbitrary-level choice and weighted choice
+  are not part of the current interface.
 - `all` sums the minimum costs of its members and shares one recursion budget across them. Generation order is shuffled
   for fairness, but tuple positions and record keys are restored before exposing the value. Shrinking changes one
   member at a time and preserves the others.

@@ -1137,6 +1137,39 @@ describe("Arbitrary", () => {
         assert.isTrue(values.every(Schema.is(schema)))
       }))
 
+    it.effect("validates overlapping oneOf Union members", () =>
+      Effect.gen(function*() {
+        const schema = Schema.Union([Schema.String, Schema.Literal("a")], { mode: "oneOf" })
+        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(schema), {
+          count: 100,
+          maxDiscards: 200,
+          seed: "overlapping-one-of"
+        })
+
+        assert.isTrue(values.every(Schema.is(schema)))
+        assert.notInclude(values, "a")
+      }))
+
+    it.effect("bounds exhaustion for an uninhabited oneOf Union", () =>
+      Effect.gen(function*() {
+        const schema = Schema.Union([Schema.Literal("a"), Schema.Literal("a")], { mode: "oneOf" })
+        const result = yield* Effect.result(Arbitrary.sampleEffect(Arbitrary.schema(schema), {
+          count: 1,
+          maxDiscards: 2,
+          seed: "uninhabited-one-of"
+        }))
+
+        assert.isTrue(Result.isFailure(result))
+        if (Result.isFailure(result)) {
+          assert.deepStrictEqual(result.failure, {
+            _tag: "SampleError",
+            generated: 0,
+            discards: 3,
+            seed: "uninhabited-one-of"
+          })
+        }
+      }))
+
     it.effect("generates finite numeric template literal union segments", () =>
       Effect.gen(function*() {
         const schema = Schema.TemplateLiteral([Schema.Union([Schema.Number, Schema.Literal("a")])])
@@ -2715,6 +2748,31 @@ describe("Arbitrary", () => {
             assert.strictEqual(replayed.shrunkInput, null)
           }
         }
+      }))
+
+    it.effect("isolates Union fallback shrinking from later tuple members", () =>
+      Effect.gen(function*() {
+        type Node = string | { readonly next: Node }
+        const Node: Schema.Codec<Node> = Schema.Union([
+          Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1)),
+          Schema.Struct({ next: Schema.suspend(() => Node) })
+        ])
+        const trace = <A>(schema: Schema.Schema<A>) => {
+          const evaluated: Array<A> = []
+          return Arbitrary.checkEffect(Arbitrary.schema(schema), (value) => {
+            evaluated.push(value)
+            return false
+          }, { runs: 1, maxShrinks: 1, seed: 1, size: 5 }).pipe(Effect.as(evaluated))
+        }
+
+        const withConstantSuffix = yield* trace(Schema.Tuple([Node, Schema.Null]))
+        const withRandomSuffix = yield* trace(Schema.Tuple([
+          Node,
+          Schema.String.check(Schema.isMinLength(8), Schema.isMaxLength(8))
+        ]))
+
+        assert.deepStrictEqual(withConstantSuffix[0][0], withRandomSuffix[0][0])
+        assert.strictEqual(withConstantSuffix[1][0], withRandomSuffix[1][0])
       }))
 
     it.effect("shrinks and replays the complete falsification", () =>

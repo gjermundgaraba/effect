@@ -269,6 +269,19 @@ export const filterMapSample = <A, B>(
   )
 
 /** @internal */
+export const filterMapGeneration = <A, B>(
+  self: Generation<A>,
+  f: (value: A) => Computation<Option.Option<B>>
+): Generation<B> =>
+  flatMapGeneration(self, (attempt) =>
+    attempt._tag === "Discarded"
+      ? attempt
+      : mapComputation(
+        filterMapSample(attempt, f),
+        (sample) => sample ?? discarded
+      ))
+
+/** @internal */
 export const filterSample = <A>(self: Sample<A>, predicate: (value: A) => boolean): Sample<A> | undefined =>
   predicate(self.value)
     ? self.shrinks === undefined
@@ -363,6 +376,7 @@ export function generateUnion<A>(members: ReadonlyArray<Generator<A>>, state: Ge
     }
     if (fallback.minCost >= selected.minCost) return attempt
 
+    const fallbackRandom = state.random.clone()
     // This lazy cross-branch fallback follows fast-check v4.9.0's FrequencyArbitrary withCrossShrink idea (MIT): a
     // value selected from a recursive branch first shrinks toward the productive base branch.
     // https://github.com/dubzzz/fast-check/blob/v4.9.0/packages/fast-check/src/arbitrary/_internals/FrequencyArbitrary.ts
@@ -370,7 +384,11 @@ export function generateUnion<A>(members: ReadonlyArray<Generator<A>>, state: Ge
     const fallbackPull = Effect.suspend(() => {
       if (pulled) return done()
       pulled = true
-      return toEffectGeneration(fallback.generate({ ...state, budget: { remaining: fallback.minCost } }))
+      return toEffectGeneration(fallback.generate({
+        ...state,
+        random: fallbackRandom,
+        budget: { remaining: fallback.minCost }
+      }))
     })
     return makeSample(
       attempt.value,

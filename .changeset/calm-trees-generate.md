@@ -9,7 +9,8 @@ provides interruptible sampling with typed exhaustion, and `Arbitrary.checkEffec
 The initial implementation supports bounded discards, shrinking, replay, and recursive and mutually recursive Schemas.
 `SampleError` and `Exhausted` include the effective seed so discarded runs remain reproducible even when the caller did
 not provide one. `Arbitrary.isArbitrary` identifies values through the module's nominal protocol. Numeric constraints
-retain `NaN` when it is accepted by their supported `Order.Number` bounds.
+retain `NaN` when it is accepted by their supported `Order.Number` bounds. Union derivation validates `oneOf`
+exclusivity and isolates lazy cross-member shrinking from unrelated random generation.
 
 Add `Arbitrary.map`, `Arbitrary.flatMap`, `Arbitrary.filter`, `Arbitrary.filterMap`, and `Arbitrary.all` for composing
 derived Arbitraries without exposing a second catalog of primitive constructors. Filtering remains bounded and

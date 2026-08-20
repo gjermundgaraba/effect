@@ -239,17 +239,13 @@ export function filterMap<A, B, X>(
   return make(Model.makeGenerator(
     self.gen.minCost,
     (state) =>
-      Model.flatMapGeneration(self.gen.generate(state), (attempt) => {
-        if (attempt._tag === "Discarded") return attempt
-        if (!state.shrinks) {
+      state.shrinks
+        ? Model.filterMapGeneration(self.gen.generate(state), apply)
+        : Model.mapGeneration(self.gen.generate(state), (attempt) => {
+          if (attempt._tag === "Discarded") return attempt
           const result = apply(attempt.value)
           return Option.isSome(result) ? Model.makeSample(result.value) : Model.discarded
-        }
-        return Model.mapComputation(
-          Model.filterMapSample(attempt, apply),
-          (sample) => sample ?? Model.discarded
-        )
-      })
+        })
   ))
 }
 

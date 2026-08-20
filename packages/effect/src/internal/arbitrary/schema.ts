@@ -1498,10 +1498,16 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
       case "Union": {
         const members = ast.types.map((member) => recur(member, path, constraint))
         if (members.length === 0) throw arbitraryError("a union with no members", path)
+        let generate = (state: Model.GenerationState): Model.Generation<unknown> => Model.generateUnion(members, state)
+        if (ast.mode === "oneOf") {
+          const parse = SchemaParser.run<unknown, never>(ast)
+          const validate = (value: unknown) => optionComputation(parse(value))
+          generate = (state) => Model.filterMapGeneration(Model.generateUnion(members, state), validate)
+        }
         return Model.makeCompiled(
           members,
           () => Math.min(...members.map((member) => member.minCost)),
-          (state) => Model.generateUnion(members, state)
+          generate
         )
       }
       case "Arrays":
@@ -1841,14 +1847,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
     return Model.makeCompiled(
       [target, ...typeParameters],
       () => target.minCost,
-      (state) =>
-        Model.flatMapGeneration(target.generate(state), (attempt) => {
-          if (attempt._tag === "Discarded") return Model.discarded
-          return Model.mapComputation(
-            Model.filterMapSample(attempt, decode),
-            (sample) => sample ?? Model.discarded
-          )
-        })
+      (state) => Model.filterMapGeneration(target.generate(state), decode)
     )
   }
 

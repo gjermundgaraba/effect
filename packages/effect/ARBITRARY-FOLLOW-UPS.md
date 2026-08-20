@@ -25,8 +25,7 @@ families.
 
 ### Work
 
-1. Define deterministic quality probes for strings, unions, optional properties, recursive Schemas, and unique
-   collections.
+1. Define deterministic quality probes for optional properties, recursive Schemas, and unique collections.
 2. Separate correctness invariants from distribution characteristics that are intentionally non-contractual.
 3. Change a generation algorithm only when a probe demonstrates a concrete quality or performance defect.
 
