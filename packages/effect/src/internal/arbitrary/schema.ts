@@ -17,11 +17,6 @@ import * as Regexp from "./regexp.ts"
 type Constraint = Schema.Annotations.ToArbitrary.Constraint<any>
 type GenerationConstraint = Schema.Annotations.ToArbitrary.GenerationConstraint<any>
 
-interface ArrayOptions {
-  readonly minLength?: number | undefined
-  readonly maxLength?: number | undefined
-}
-
 interface Checks {
   readonly constraint: Constraint | undefined
   readonly filters: ReadonlyArray<SchemaAST.Filter<any>>
@@ -192,22 +187,6 @@ const minimumDateTimestamp = -8_640_000_000_000_000
 const maximumDateTimestamp = 8_640_000_000_000_000
 const regexpArbitraryFlags = ["g", "i", "m", "s", "u", "y"] as const
 
-function arraySchema<S extends Schema.Constraint>(
-  item: S,
-  options?: ArrayOptions | undefined
-): Schema.$Array<S> {
-  const { maxLength, minLength } = options ?? {}
-  let schema = Schema.Array(item)
-  if (minLength !== undefined && maxLength !== undefined) {
-    schema = schema.check(Schema.isLengthBetween(minLength, maxLength))
-  } else if (minLength !== undefined) {
-    schema = schema.check(Schema.isMinLength(minLength))
-  } else if (maxLength !== undefined) {
-    schema = schema.check(Schema.isMaxLength(maxLength))
-  }
-  return schema
-}
-
 function withArrayLengthConstraints<Item extends Schema.Constraint>(
   self: Schema.$Array<Item>,
   minimum: number | undefined,
@@ -294,74 +273,62 @@ function builtInDeclarationLink(
   constraint: GenerationConstraint | undefined
 ): SchemaAST.Link | undefined {
   const representation = (ast.annotations as Schema.Annotations.Declaration<any> | undefined)?.representation
-  if (representation === undefined || representation.payload !== null) return undefined
-  const isNullary = typeParameters.length === 0
+  if (representation === undefined) return undefined
   switch (representation.id) {
     case "effect/schema/Json":
-      return isNullary ? linkToArbitrary<Schema.Json>()(jsonSchema(), SchemaGetter.passthrough()) : undefined
+      return linkToArbitrary<Schema.Json>()(jsonSchema(), SchemaGetter.passthrough())
     case "effect/schema/MutableJson":
-      return isNullary ?
-        linkToArbitrary<Schema.MutableJson>()(
-          jsonSchema(),
-          SchemaGetter.passthrough<Schema.MutableJson, Schema.Json>({ strict: false })
-        ) :
-        undefined
+      return linkToArbitrary<Schema.MutableJson>()(
+        jsonSchema(),
+        SchemaGetter.passthrough<Schema.MutableJson, Schema.Json>({ strict: false })
+      )
     case "effect/schema/RegExp":
-      return isNullary ?
-        linkToArbitrary<globalThis.RegExp>()(
-          regexpSchema(),
-          SchemaGetter.transform(({ flags, source }) =>
-            new globalThis.RegExp(source, regexpArbitraryFlags.filter((flag) => flags[flag]).join(""))
-          )
-        ) :
-        undefined
+      return linkToArbitrary<globalThis.RegExp>()(
+        regexpSchema(),
+        SchemaGetter.transform(({ flags, source }) =>
+          new globalThis.RegExp(source, regexpArbitraryFlags.filter((flag) => flags[flag]).join(""))
+        )
+      )
     case "effect/schema/URL":
-      return isNullary ?
-        linkToArbitrary<globalThis.URL>()(
-          urlSchema(),
-          SchemaGetter.transform(({ label, path, protocol, suffix }) =>
-            new globalThis.URL(`${protocol}://${label}.${suffix}/${path.join("/")}`)
-          )
-        ) :
-        undefined
+      return linkToArbitrary<globalThis.URL>()(
+        urlSchema(),
+        SchemaGetter.transform(({ label, path, protocol, suffix }) =>
+          new globalThis.URL(`${protocol}://${label}.${suffix}/${path.join("/")}`)
+        )
+      )
     case "effect/schema/Date":
-      return isNullary
-        ? linkToArbitrary<globalThis.Date>()(dateSchema(constraint), SchemaGetter.Date<number>())
-        : undefined
-    case "effect/schema/ReadonlyMap":
-      return typeParameters.length === 2 ?
-        linkToArbitrary<globalThis.ReadonlyMap<unknown, unknown>>()(
-          withArrayLengthConstraints(
-            Schema.Array(Schema.Tuple([typeParameters[0], typeParameters[1]])).check(Schema.isUniqueKey()),
-            constraint?.minSize,
-            constraint?.maxSize
-          ),
-          SchemaGetter.transform((entries) => new globalThis.Map(entries))
-        ) :
-        undefined
+      return linkToArbitrary<globalThis.Date>()(dateSchema(constraint), SchemaGetter.Date<number>())
+    case "effect/schema/ReadonlyMap": {
+      const [key, value] = typeParameters
+      return linkToArbitrary<globalThis.ReadonlyMap<unknown, unknown>>()(
+        withArrayLengthConstraints(
+          Schema.Array(Schema.Tuple([key, value])).check(Schema.isUniqueKey()),
+          constraint?.minSize,
+          constraint?.maxSize
+        ),
+        SchemaGetter.transform((entries) => new globalThis.Map(entries))
+      )
+    }
     case "effect/schema/ReadonlySet":
-      return typeParameters.length === 1 ?
-        linkToArbitrary<globalThis.ReadonlySet<unknown>>()(
-          withArrayLengthConstraints(
-            Schema.Array(typeParameters[0]).check(Schema.isUnique()),
-            constraint?.minSize,
-            constraint?.maxSize
-          ),
-          SchemaGetter.transform((values) => new globalThis.Set(values))
-        ) :
-        undefined
+      return linkToArbitrary<globalThis.ReadonlySet<unknown>>()(
+        withArrayLengthConstraints(
+          Schema.Array(typeParameters[0]).check(Schema.isUnique()),
+          constraint?.minSize,
+          constraint?.maxSize
+        ),
+        SchemaGetter.transform((values) => new globalThis.Set(values))
+      )
     case "effect/schema/Uint8Array":
-      return isNullary ?
-        linkToArbitrary<globalThis.Uint8Array<ArrayBufferLike>>()(
-          arraySchema(
-            Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })),
-            constraint
-          ),
-          SchemaGetter.transform<globalThis.Uint8Array<ArrayBufferLike>, ReadonlyArray<number>>((values) =>
-            globalThis.Uint8Array.from(values)
-          )
-        ) :
-        undefined
+      return linkToArbitrary<globalThis.Uint8Array<ArrayBufferLike>>()(
+        withArrayLengthConstraints(
+          Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 }))),
+          constraint?.minLength,
+          constraint?.maxLength
+        ),
+        SchemaGetter.transform<globalThis.Uint8Array<ArrayBufferLike>, ReadonlyArray<number>>((values) =>
+          globalThis.Uint8Array.from(values)
+        )
+      )
     default:
       return undefined
   }

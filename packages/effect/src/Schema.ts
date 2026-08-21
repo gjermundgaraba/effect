@@ -26,7 +26,7 @@ import * as Duration_ from "./Duration.ts"
 import * as Effect from "./Effect.ts"
 import * as Encoding from "./Encoding.ts"
 import * as Equal from "./Equal.ts"
-import * as Equivalence from "./Equivalence.ts"
+import type * as Equivalence from "./Equivalence.ts"
 import * as Exit_ from "./Exit.ts"
 import type { Formatter } from "./Formatter.ts"
 import { format, formatPropertyKey } from "./Formatter.ts"
@@ -9681,8 +9681,7 @@ export function Option<A extends Constraint>(value: A): Option<A> {
             decode: (e) => e._tag === "None" ? Option_.none() : Option_.some(e.value),
             encode: (o) => (Option_.isSome(o) ? { _tag: "Some", value: o.value } as const : { _tag: "None" } as const)
           })
-        ),
-      toEquivalence: ([value]) => Option_.makeEquivalence(value)
+        )
     }
   )
   return make(schema.ast, { value })
@@ -9998,8 +9997,7 @@ export function Result<A extends Constraint, E extends Constraint>(
                 ? { _tag: "Success", success: r.success } as const
                 : { _tag: "Failure", failure: r.failure } as const
           })
-        ),
-      toEquivalence: ([success, failure]) => Result_.makeEquivalence(success, failure)
+        )
     }
   )
   return make(schema.ast, { success, failure })
@@ -10355,8 +10353,7 @@ export function CauseReason<E extends Constraint, D extends Constraint>(error: E
             },
             encode: identity
           })
-        ),
-      toEquivalence: ([error, defect]) => causeReasonToEquivalence(error, defect)
+        )
     }
   )
   return make(schema.ast, { error, defect })
@@ -10382,20 +10379,6 @@ export const CauseReasonReviver = InternalSchema.makeDeclarationReviver(
     return annotations === undefined ? schema : schema.annotate(annotations)
   }
 )
-
-function causeReasonToEquivalence<E>(error: Equivalence.Equivalence<E>, defect: Equivalence.Equivalence<unknown>) {
-  return (a: Cause_.Reason<E>, b: Cause_.Reason<E>) => {
-    if (a._tag !== b._tag) return false
-    switch (a._tag) {
-      case "Fail":
-        return error(a.error, (b as Cause_.Fail<E>).error)
-      case "Die":
-        return defect(a.defect, (b as Cause_.Die).defect)
-      case "Interrupt":
-        return a.fiberId === (b as Cause_.Interrupt).fiberId
-    }
-  }
-}
 
 function causeReasonToFormatter<E>(error: Formatter<E>, defect: Formatter<unknown>) {
   return (t: Cause_.Reason<E>) => {
@@ -10500,8 +10483,7 @@ export function Cause<E extends Constraint, D extends Constraint>(error: E, defe
             decode: Cause_.fromReasons,
             encode: ({ reasons: failures }) => failures
           })
-        ),
-      toEquivalence: ([error, defect]) => causeToEquivalence(error, defect)
+        )
     }
   )
   return make(schema.ast, { error, defect })
@@ -10527,11 +10509,6 @@ export const CauseReviver = InternalSchema.makeDeclarationReviver(
     return annotations === undefined ? schema : schema.annotate(annotations)
   }
 )
-
-function causeToEquivalence<E>(error: Equivalence.Equivalence<E>, defect: Equivalence.Equivalence<unknown>) {
-  const failures = Equivalence.Array(causeReasonToEquivalence(error, defect))
-  return (a: Cause_.Cause<E>, b: Cause_.Cause<E>) => failures(a.reasons, b.reasons)
-}
 
 function causeToFormatter<E>(error: Formatter<E>, defect: Formatter<unknown>) {
   const causeReason = causeReasonToFormatter(error, defect)
@@ -10854,19 +10831,7 @@ export function Exit<A extends Constraint, E extends Constraint, D extends Const
                 ? { _tag: "Success", value: exit.value } as const
                 : { _tag: "Failure", cause: exit.cause } as const
           })
-        ),
-      toEquivalence: ([value, error, defect]) => {
-        const cause = causeToEquivalence(error, defect)
-        return (a, b) => {
-          if (a._tag !== b._tag) return false
-          switch (a._tag) {
-            case "Success":
-              return value(a.value, (b as Exit_.Success<A["Type"]>).value)
-            case "Failure":
-              return cause(a.cause, (b as Exit_.Failure<E["Type"], D["Type"]>).cause)
-          }
-        }
-      }
+        )
     }
   )
   return make(schema.ast, { value, error, defect })
@@ -10906,32 +10871,12 @@ function withArrayLengthConstraints<Item extends Constraint>(
   return self
 }
 
-function readonlyMapLink<Key, Value>(entries: Schema<ReadonlyArray<readonly [Key, Value]>>) {
-  return link<globalThis.Map<Key, Value>>()(
-    entries,
-    SchemaTransformation.transform({
-      decode: (entries) => new globalThis.Map(entries),
-      encode: (map) => [...map.entries()]
-    })
-  )
-}
-
 function hashMapLink<Key, Value>(entries: Schema<ReadonlyArray<readonly [Key, Value]>>) {
   return link<HashMap_.HashMap<Key, Value>>()(
     entries,
     SchemaTransformation.transform({
       decode: HashMap_.fromIterable,
       encode: HashMap_.toEntries
-    })
-  )
-}
-
-function readonlySetLink<Value>(values: Schema<ReadonlyArray<Value>>) {
-  return link<globalThis.Set<Value>>()(
-    values,
-    SchemaTransformation.transform({
-      decode: (values) => new globalThis.Set(values),
-      encode: (set) => [...set.values()]
     })
   )
 }
@@ -11028,8 +10973,14 @@ export function ReadonlyMap<Key extends Constraint, Value extends Constraint>(
         Type: `globalThis.ReadonlyMap<${typeParameters[0].Type}, ${typeParameters[1].Type}>`
       }),
       expected: "ReadonlyMap",
-      toCodec: ([key, value]) => readonlyMapLink(ArraySchema(Tuple([key, value]))),
-      toEquivalence: ([key, value]) => Equal.makeCompareMap(key, value)
+      toCodec: ([key, value]) =>
+        link<globalThis.Map<Key["Encoded"], Value["Encoded"]>>()(
+          ArraySchema(Tuple([key, value])),
+          SchemaTransformation.transform({
+            decode: (entries) => new globalThis.Map(entries),
+            encode: (map) => [...map.entries()]
+          })
+        )
     }
   )
   return make(schema.ast, { key, value })
@@ -11514,8 +11465,14 @@ export function ReadonlySet<Value extends Constraint>(value: Value): $ReadonlySe
         Type: `globalThis.ReadonlySet<${typeParameters[0].Type}>`
       }),
       expected: "ReadonlySet",
-      toCodec: ([value]) => readonlySetLink(ArraySchema(value)),
-      toEquivalence: ([value]) => Equal.makeCompareSet(value)
+      toCodec: ([value]) =>
+        link<globalThis.Set<Value["Encoded"]>>()(
+          ArraySchema(value),
+          SchemaTransformation.transform({
+            decode: (values) => new globalThis.Set(values),
+            encode: (set) => [...set.values()]
+          })
+        )
     }
   )
   return make(schema.ast, { value })
@@ -11806,8 +11763,7 @@ export const RegExp: RegExp = instanceOf(
               flags: regExp.flags
             })
         })
-      ),
-    toEquivalence: () => (a, b) => a.source === b.source && a.flags === b.flags
+      )
   }
 )
 
@@ -11868,8 +11824,7 @@ export const URL: URL = instanceOf(
       link<globalThis.URL>()(
         URLString,
         SchemaTransformation.urlFromString
-      ),
-    toEquivalence: () => (a, b) => a.toString() === b.toString()
+      )
   }
 )
 
@@ -12148,8 +12103,7 @@ export const Duration: Duration = declare(
             }
           }
         })
-      ),
-    toEquivalence: () => Duration_.Equivalence
+      )
   }
 )
 
@@ -12366,8 +12320,7 @@ export const BigDecimal: BigDecimal = declare(
         BigDecimalString,
         SchemaTransformation.bigDecimalFromString
       ),
-    toFormatter: () => (bd) => BigDecimal_.format(bd),
-    toEquivalence: () => BigDecimal_.Equivalence
+    toFormatter: () => (bd) => BigDecimal_.format(bd)
   }
 )
 
@@ -13525,8 +13478,7 @@ export const DateTimeUtc: DateTimeUtc = declare(
         String,
         SchemaTransformation.dateTimeUtcFromString
       ),
-    toFormatter: () => (utc) => utc.toString(),
-    toEquivalence: () => DateTime.Equivalence
+    toFormatter: () => (utc) => utc.toString()
   }
 )
 
@@ -13703,8 +13655,7 @@ export const TimeZoneOffset: TimeZoneOffset = declare(
         Int,
         SchemaTransformation.timeZoneOffsetFromNumber
       ),
-    toFormatter: () => (tz) => DateTime.zoneToString(tz),
-    toEquivalence: () => (a, b) => a.offset === b.offset
+    toFormatter: () => (tz) => DateTime.zoneToString(tz)
   }
 )
 
@@ -13772,8 +13723,7 @@ export const TimeZoneNamed: TimeZoneNamed = declare(
         TimeZoneNamedString,
         SchemaTransformation.timeZoneNamedFromString
       ),
-    toFormatter: () => (tz) => DateTime.zoneToString(tz),
-    toEquivalence: () => (a, b) => a.id === b.id
+    toFormatter: () => (tz) => DateTime.zoneToString(tz)
   }
 )
 
@@ -13874,8 +13824,7 @@ export const TimeZone: TimeZone = declare(
         TimeZoneString,
         SchemaTransformation.timeZoneFromString
       ),
-    toFormatter: () => (tz) => DateTime.zoneToString(tz),
-    toEquivalence: () => (a, b) => DateTime.zoneToString(a) === DateTime.zoneToString(b)
+    toFormatter: () => (tz) => DateTime.zoneToString(tz)
   }
 )
 
@@ -14678,11 +14627,10 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
         return () => "void"
       case "Declaration": {
         const representation = (ast.annotations as Annotations.Declaration<any> | undefined)?.representation
-        if (representation === undefined || representation.payload !== null) return format
+        if (representation === undefined) return format
         const typeParameters = ast.typeParameters.map(recur)
         switch (representation.id) {
           case "effect/schema/Option": {
-            if (typeParameters.length !== 1) return format
             const [value] = typeParameters
             return Option_.match({
               onNone: () => "none()",
@@ -14690,7 +14638,6 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
             })
           }
           case "effect/schema/Result": {
-            if (typeParameters.length !== 2) return format
             const [success, failure] = typeParameters
             return Result_.match({
               onSuccess: (t) => `success(${success(t)})`,
@@ -14698,13 +14645,10 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
             })
           }
           case "effect/schema/CauseReason":
-            return typeParameters.length === 2
-              ? causeReasonToFormatter(typeParameters[0], typeParameters[1])
-              : format
+            return causeReasonToFormatter(typeParameters[0], typeParameters[1])
           case "effect/schema/Cause":
-            return typeParameters.length === 2 ? causeToFormatter(typeParameters[0], typeParameters[1]) : format
+            return causeToFormatter(typeParameters[0], typeParameters[1])
           case "effect/schema/Exit": {
-            if (typeParameters.length !== 3) return format
             const [value, error, defect] = typeParameters
             const cause = causeToFormatter(error, defect)
             return (exit: Exit_.Exit<unknown, unknown>) => {
@@ -14717,7 +14661,6 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
             }
           }
           case "effect/schema/ReadonlyMap": {
-            if (typeParameters.length !== 2) return format
             const [key, value] = typeParameters
             return (map: globalThis.ReadonlyMap<unknown, unknown>) => {
               const size = map.size
@@ -14727,7 +14670,6 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
             }
           }
           case "effect/schema/HashMap": {
-            if (typeParameters.length !== 2) return format
             const [key, value] = typeParameters
             return (map: HashMap_.HashMap<unknown, unknown>) => {
               const size = HashMap_.size(map)
@@ -14737,7 +14679,6 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
             }
           }
           case "effect/schema/ReadonlySet": {
-            if (typeParameters.length !== 1) return format
             const [value] = typeParameters
             return (set: globalThis.ReadonlySet<unknown>) => {
               const size = set.size
@@ -14747,7 +14688,6 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
             }
           }
           case "effect/schema/HashSet": {
-            if (typeParameters.length !== 1) return format
             const [value] = typeParameters
             return (set: HashSet_.HashSet<unknown>) => {
               const size = HashSet_.size(set)
@@ -14757,7 +14697,6 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
             }
           }
           case "effect/schema/Chunk": {
-            if (typeParameters.length !== 1) return format
             const [value] = typeParameters
             return (chunk: Chunk_.Chunk<unknown>) => {
               const size = Chunk_.size(chunk)

@@ -33,15 +33,19 @@ ReadonlyMap, and ReadonlySet. Effect-specific HashMap, HashSet, Chunk, Graph, Bi
 local generation Links, while declarations with productive canonical codecs require no arbitrary-specific annotation.
 `Schema.isUniqueKey` provides key-based Map uniqueness for explicit array representations.
 
-The same ownership policy applies to formatter derivation: formatters for common declarations live in the formatter
-compiler, while domain-specific and dynamically constructed declarations retain local `toFormatter` annotations.
-This keeps unused common formatter callbacks out of production Schema bundles.
+The same ownership policy applies to formatter and equivalence derivation: implementations for common declarations
+live in their compiler, while domain-specific and dynamically constructed declarations retain local annotations.
+Declarations whose intrinsic `Equal` implementation already matches their Schema equivalence need no annotation or
+compiler special case. This keeps unused common callbacks out of production Schema bundles.
 
-Against the previous layout, `schema-toArbitrary` decreases from 36.68 KB to 33.29 KB gzip and
-`arbitrary-combinators` decreases from 37.16 KB to 33.75 KB. `schema-toFormatter` increases from 18.92 KB to 19.53 KB
-because callers that explicitly derive a formatter now retain the common declaration handlers. Generic production
-fixtures remain unchanged; a production fixture using common declarations decreases from 20.35 KB to 19.61 KB, while
-one using the locally annotated BigDecimal and date-time declarations increases from 18.34 KB to 23.01 KB.
+Against the previous layout, `schema-toArbitrary` decreases from 36.68 KB to 33.27 KB gzip and
+`arbitrary-combinators` decreases from 37.16 KB to 33.72 KB. `schema-toFormatter` increases from 18.92 KB to 19.49 KB
+and `schema-toEquivalence` increases from 19.05 KB to 19.39 KB because callers that explicitly derive these capabilities
+now retain the common declaration handlers. Generic production fixtures remain unchanged; an equivalence-specific
+production fixture using common declarations decreases from 20.75 KB to 20.48 KB, while declarations whose intrinsic
+equality is sufficient decrease from 23.42 KB to 23.34 KB. An Arbitrary-specific production fixture using common
+declarations decreases from 20.35 KB to 19.61 KB, while one using the locally annotated BigDecimal and date-time
+declarations increases from 18.34 KB to 23.01 KB.
 The complete 31-scenario native Arbitrary comparison reports no statistically classified runtime regression; the five
 moved BigDecimal and date-time scenarios remain within measurement noise.
 
