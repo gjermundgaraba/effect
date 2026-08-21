@@ -27,8 +27,8 @@ productivity problem. Do not add public cardinality vocabulary preemptively.
 ### Decoded collection and Declaration profiling
 
 Profile collection generation Links and Declaration decoding only when a new runtime baseline identifies a regression.
-The current design keeps collection policy local to each declaration and removes collection dispatch from the generic
-compiler.
+ReadonlyMap and ReadonlySet are compiler-owned; Effect-specific HashMap, HashSet, and Chunk keep declaration-local
+generation Links.
 
 ### Schema-scoped distribution customization
 

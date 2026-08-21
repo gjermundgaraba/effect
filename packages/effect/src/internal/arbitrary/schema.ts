@@ -1,5 +1,3 @@
-import * as BigDecimal from "../../BigDecimal.ts"
-import * as DateTime from "../../DateTime.ts"
 import * as Effect from "../../Effect.ts"
 import * as Equal from "../../Equal.ts"
 import { identity } from "../../Function.ts"
@@ -192,107 +190,7 @@ function withoutOrder(constraint: Constraint | undefined): GenerationConstraint 
 
 const minimumDateTimestamp = -8_640_000_000_000_000
 const maximumDateTimestamp = 8_640_000_000_000_000
-const minimumZonedDateTimeTimestamp = minimumDateTimestamp + 14 * 60 * 60 * 1000
-const maximumZonedDateTimeTimestamp = maximumDateTimestamp - 14 * 60 * 60 * 1000
-const bigDecimalDefaultMaxScale = 20
-const minimumTimeZoneOffset = -12 * 60 * 60 * 1000
-const maximumTimeZoneOffset = 14 * 60 * 60 * 1000
-const namedTimeZones = ["UTC", "Europe/London", "America/New_York", "Asia/Tokyo", "Australia/Sydney"] as const
 const regexpArbitraryFlags = ["g", "i", "m", "s", "u", "y"] as const
-
-function integerSchema(minimum: number, maximum: number): Schema.Codec<number> {
-  return Schema.Int.check(Schema.isBetween({ minimum, maximum }))
-}
-
-function bigIntSchema(minimum: bigint | undefined, maximum: bigint | undefined): Schema.Codec<bigint> {
-  if (minimum !== undefined && maximum !== undefined) {
-    return Schema.BigInt.check(Schema.isBetweenBigInt({ minimum, maximum }))
-  }
-  if (minimum !== undefined) return Schema.BigInt.check(Schema.isGreaterThanOrEqualToBigInt(minimum))
-  if (maximum !== undefined) return Schema.BigInt.check(Schema.isLessThanOrEqualToBigInt(maximum))
-  return Schema.BigInt
-}
-
-function bigDecimalValueAtScale(value: BigDecimal.BigDecimal, scale: number): bigint {
-  return value.value * globalThis.BigInt(10) ** globalThis.BigInt(scale - value.scale)
-}
-
-function bigDecimalMinimumAtScale(
-  minimum: BigDecimal.BigDecimal,
-  scale: number,
-  exclusive: boolean
-): bigint {
-  const value = bigDecimalValueAtScale(minimum, scale)
-  return exclusive ? value + globalThis.BigInt(1) : value
-}
-
-function bigDecimalMaximumAtScale(
-  maximum: BigDecimal.BigDecimal,
-  scale: number,
-  exclusive: boolean
-): bigint {
-  const value = bigDecimalValueAtScale(maximum, scale)
-  return exclusive ? value - globalThis.BigInt(1) : value
-}
-
-function bigDecimalSchema(
-  constraint: Schema.Annotations.ToArbitrary.GenerationConstraint<BigDecimal.BigDecimal> | undefined
-): Schema.Codec<{ readonly value: bigint; readonly scale: number }> {
-  if (constraint?.minimum === undefined && constraint?.maximum === undefined) {
-    return Schema.Struct({
-      value: Schema.BigInt,
-      scale: integerSchema(0, bigDecimalDefaultMaxScale)
-    })
-  }
-  const scale = Math.max(
-    bigDecimalDefaultMaxScale,
-    constraint.minimum?.scale ?? 0,
-    constraint.maximum?.scale ?? 0,
-    constraint.exclusiveMinimum === true && constraint.minimum !== undefined ? constraint.minimum.scale + 1 : 0,
-    constraint.exclusiveMaximum === true && constraint.maximum !== undefined ? constraint.maximum.scale + 1 : 0
-  )
-  const minimum = constraint.minimum === undefined
-    ? undefined
-    : bigDecimalMinimumAtScale(constraint.minimum, scale, constraint.exclusiveMinimum === true)
-  const maximum = constraint.maximum === undefined
-    ? undefined
-    : bigDecimalMaximumAtScale(constraint.maximum, scale, constraint.exclusiveMaximum === true)
-  if (minimum !== undefined && maximum !== undefined && minimum > maximum) {
-    return Schema.Struct({
-      value: Schema.BigInt,
-      scale: integerSchema(0, bigDecimalDefaultMaxScale)
-    })
-  }
-  return Schema.Struct({ value: bigIntSchema(minimum, maximum), scale: Schema.Literal(scale) })
-}
-
-function dateTimeBounds<T extends { readonly epochMilliseconds: number }>(
-  constraint: Schema.Annotations.ToArbitrary.GenerationConstraint<T> | undefined,
-  domainMinimum: number,
-  domainMaximum: number
-): readonly [minimum: number, maximum: number] {
-  const minimum = Math.max(
-    domainMinimum,
-    constraint?.minimum === undefined
-      ? domainMinimum
-      : constraint.minimum.epochMilliseconds + (constraint.exclusiveMinimum === true ? 1 : 0)
-  )
-  const maximum = Math.min(
-    domainMaximum,
-    constraint?.maximum === undefined
-      ? domainMaximum
-      : constraint.maximum.epochMilliseconds - (constraint.exclusiveMaximum === true ? 1 : 0)
-  )
-  return minimum <= maximum ? [minimum, maximum] : [domainMinimum, domainMaximum]
-}
-
-function namedTimeZoneSchema(): Schema.Codec<string> {
-  return Schema.Literals(namedTimeZones)
-}
-
-function timeZoneSchema(): Schema.Codec<number | string> {
-  return Schema.Union([integerSchema(minimumTimeZoneOffset, maximumTimeZoneOffset), namedTimeZoneSchema()])
-}
 
 function arraySchema<S extends Schema.Constraint>(
   item: S,
@@ -308,6 +206,19 @@ function arraySchema<S extends Schema.Constraint>(
     schema = schema.check(Schema.isMaxLength(maxLength))
   }
   return schema
+}
+
+function withArrayLengthConstraints<Item extends Schema.Constraint>(
+  self: Schema.$Array<Item>,
+  minimum: number | undefined,
+  maximum: number | undefined
+): Schema.$Array<Item> {
+  if (minimum !== undefined && maximum !== undefined) {
+    return self.check(Schema.isLengthBetween(minimum, maximum))
+  }
+  if (minimum !== undefined) return self.check(Schema.isMinLength(minimum))
+  if (maximum !== undefined) return self.check(Schema.isMaxLength(maximum))
+  return self
 }
 
 function jsonSchema(): Schema.Codec<Schema.Json> {
@@ -375,23 +286,6 @@ function dateSchema(constraint: GenerationConstraint | undefined) {
   return Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 }
 
-function dateTimeUtcSchema(constraint: GenerationConstraint | undefined) {
-  const [minimum, maximum] = dateTimeBounds(constraint, minimumDateTimestamp, maximumDateTimestamp)
-  return integerSchema(minimum, maximum)
-}
-
-function dateTimeZonedSchema(constraint: GenerationConstraint | undefined) {
-  const [minimum, maximum] = dateTimeBounds(
-    constraint,
-    minimumZonedDateTimeTimestamp,
-    maximumZonedDateTimeTimestamp
-  )
-  return Schema.Struct({
-    epochMilliseconds: integerSchema(minimum, maximum),
-    timeZone: timeZoneSchema()
-  })
-}
-
 const linkToArbitrary = Schema.linkDecoding
 
 function builtInDeclarationLink(
@@ -434,11 +328,26 @@ function builtInDeclarationLink(
       return isNullary
         ? linkToArbitrary<globalThis.Date>()(dateSchema(constraint), SchemaGetter.Date<number>())
         : undefined
-    case "effect/schema/BigDecimal":
-      return isNullary ?
-        linkToArbitrary<BigDecimal.BigDecimal>()(
-          bigDecimalSchema(constraint),
-          SchemaGetter.transform(({ scale, value }) => BigDecimal.make(value, scale))
+    case "effect/schema/ReadonlyMap":
+      return typeParameters.length === 2 ?
+        linkToArbitrary<globalThis.ReadonlyMap<unknown, unknown>>()(
+          withArrayLengthConstraints(
+            Schema.Array(Schema.Tuple([typeParameters[0], typeParameters[1]])).check(Schema.isUniqueKey()),
+            constraint?.minSize,
+            constraint?.maxSize
+          ),
+          SchemaGetter.transform((entries) => new globalThis.Map(entries))
+        ) :
+        undefined
+    case "effect/schema/ReadonlySet":
+      return typeParameters.length === 1 ?
+        linkToArbitrary<globalThis.ReadonlySet<unknown>>()(
+          withArrayLengthConstraints(
+            Schema.Array(typeParameters[0]).check(Schema.isUnique()),
+            constraint?.minSize,
+            constraint?.maxSize
+          ),
+          SchemaGetter.transform((values) => new globalThis.Set(values))
         ) :
         undefined
     case "effect/schema/Uint8Array":
@@ -450,38 +359,6 @@ function builtInDeclarationLink(
           ),
           SchemaGetter.transform<globalThis.Uint8Array<ArrayBufferLike>, ReadonlyArray<number>>((values) =>
             globalThis.Uint8Array.from(values)
-          )
-        ) :
-        undefined
-    case "effect/schema/DateTimeUtc":
-      return isNullary ?
-        linkToArbitrary<DateTime.Utc>()(
-          dateTimeUtcSchema(constraint),
-          SchemaGetter.transform(DateTime.makeUnsafe)
-        ) :
-        undefined
-    case "effect/schema/TimeZoneNamed":
-      return isNullary ?
-        linkToArbitrary<DateTime.TimeZone.Named>()(
-          namedTimeZoneSchema(),
-          SchemaGetter.transform(DateTime.zoneMakeNamedUnsafe)
-        ) :
-        undefined
-    case "effect/schema/TimeZone":
-      return isNullary ?
-        linkToArbitrary<DateTime.TimeZone>()(
-          timeZoneSchema(),
-          SchemaGetter.transform((value) =>
-            typeof value === "number" ? DateTime.zoneMakeOffset(value) : DateTime.zoneMakeNamedUnsafe(value)
-          )
-        ) :
-        undefined
-    case "effect/schema/DateTimeZoned":
-      return isNullary ?
-        linkToArbitrary<DateTime.Zoned>()(
-          dateTimeZonedSchema(constraint),
-          SchemaGetter.transform(({ epochMilliseconds, timeZone }) =>
-            DateTime.makeZonedUnsafe(epochMilliseconds, { timeZone })
           )
         ) :
         undefined

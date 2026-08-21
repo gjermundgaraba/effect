@@ -356,11 +356,11 @@ The callback also receives:
 - decoded `typeParameters` for parametric declarations;
 - normalized recognized `constraint` values for the declaration.
 
-Map, HashMap, Set, HashSet, and Chunk define declaration-local `toCodecArbitrary` Links. They reuse their existing
-collection transformations while giving the source array explicit length and uniqueness checks. Maps use
-`Schema.isUniqueKey()` to project entries to keys; sets use `Schema.isUnique()`. The generic declaration compiler
-therefore needs no collection-specific dispatch. Other Effect built-ins whose efficient generation representations
-would pull domain implementations into production Schema bundles remain compiler-owned.
+ReadonlyMap and ReadonlySet are common built-ins and use compiler-owned array representations with constructive length
+and uniqueness checks. Effect-specific HashMap, HashSet, and Chunk keep declaration-local `toCodecArbitrary` Links, as
+do Graph, BigDecimal, and date-time declarations whose efficient representations depend on their domain modules. Maps
+use `Schema.isUniqueKey()` to project entries to keys; sets use `Schema.isUnique()`. Declarations whose canonical codec
+is already productive require no arbitrary-specific annotation.
 
 ## Using `@effect/vitest`
 
@@ -510,10 +510,10 @@ size even when the public types remain unchanged.
 - `toCodecArbitrary` returns a Schema `Link`. Its source is generated constructively, its decode may reject, and the
   original declaration remains authoritative. Invalid roots are bounded discards; invalid shrink nodes are omitted and
   valid descendants are promoted.
-- The callback receives decoded type parameters and normalized constraints. Collection declarations use explicit Links
-  whose source arrays carry length and uniqueness checks, so the compiler does not recognize Map, Set, HashMap,
-  HashSet, or Chunk specially. Other efficient built-in representations may remain compiler-owned when moving them to
-  Schema would increase production bundles.
+- The callback receives decoded type parameters and normalized constraints. ReadonlyMap and ReadonlySet use
+  compiler-owned array representations. HashMap, HashSet, and Chunk keep explicit declaration Links whose source arrays
+  carry length and uniqueness checks. Domain-specific built-ins may likewise keep local Links so their implementations
+  are not retained by every user of the generic compiler.
 - The compiler may use `Order` while merging bounds, but removes it before passing the flattened constraint to a
   `toCodecArbitrary` callback. Link authors own the semantic compatibility of their representation; the original
   declaration checks turn incompatible outputs into bounded discards.

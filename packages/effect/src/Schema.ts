@@ -9682,12 +9682,7 @@ export function Option<A extends Constraint>(value: A): Option<A> {
             encode: (o) => (Option_.isSome(o) ? { _tag: "Some", value: o.value } as const : { _tag: "None" } as const)
           })
         ),
-      toEquivalence: ([value]) => Option_.makeEquivalence(value),
-      toFormatter: ([value]) =>
-        Option_.match({
-          onNone: () => "none()",
-          onSome: (t) => `some(${value(t)})`
-        })
+      toEquivalence: ([value]) => Option_.makeEquivalence(value)
     }
   )
   return make(schema.ast, { value })
@@ -10004,12 +9999,7 @@ export function Result<A extends Constraint, E extends Constraint>(
                 : { _tag: "Failure", failure: r.failure } as const
           })
         ),
-      toEquivalence: ([success, failure]) => Result_.makeEquivalence(success, failure),
-      toFormatter: ([success, failure]) =>
-        Result_.match({
-          onSuccess: (t) => `success(${success(t)})`,
-          onFailure: (t) => `failure(${failure(t)})`
-        })
+      toEquivalence: ([success, failure]) => Result_.makeEquivalence(success, failure)
     }
   )
   return make(schema.ast, { success, failure })
@@ -10178,7 +10168,6 @@ export function Redacted<S extends Constraint>(value: S, options?: {
               SchemaGetter.transform(Redacted_.value)
           }
         ),
-      toFormatter: () => globalThis.String,
       toEquivalence: ([value]) => Redacted_.makeEquivalence(value)
     }
   )
@@ -10367,8 +10356,7 @@ export function CauseReason<E extends Constraint, D extends Constraint>(error: E
             encode: identity
           })
         ),
-      toEquivalence: ([error, defect]) => causeReasonToEquivalence(error, defect),
-      toFormatter: ([error, defect]) => causeReasonToFormatter(error, defect)
+      toEquivalence: ([error, defect]) => causeReasonToEquivalence(error, defect)
     }
   )
   return make(schema.ast, { error, defect })
@@ -10513,8 +10501,7 @@ export function Cause<E extends Constraint, D extends Constraint>(error: E, defe
             encode: ({ reasons: failures }) => failures
           })
         ),
-      toEquivalence: ([error, defect]) => causeToEquivalence(error, defect),
-      toFormatter: ([error, defect]) => causeToFormatter(error, defect)
+      toEquivalence: ([error, defect]) => causeToEquivalence(error, defect)
     }
   )
   return make(schema.ast, { error, defect })
@@ -10879,17 +10866,6 @@ export function Exit<A extends Constraint, E extends Constraint, D extends Const
               return cause(a.cause, (b as Exit_.Failure<E["Type"], D["Type"]>).cause)
           }
         }
-      },
-      toFormatter: ([value, error, defect]) => {
-        const cause = causeToFormatter(error, defect)
-        return (t) => {
-          switch (t._tag) {
-            case "Success":
-              return `Exit.Success(${value(t.value)})`
-            case "Failure":
-              return `Exit.Failure(${cause(t.cause)})`
-          }
-        }
       }
     }
   )
@@ -11053,23 +11029,7 @@ export function ReadonlyMap<Key extends Constraint, Value extends Constraint>(
       }),
       expected: "ReadonlyMap",
       toCodec: ([key, value]) => readonlyMapLink(ArraySchema(Tuple([key, value]))),
-      toCodecArbitrary: ({ constraint, typeParameters: [key, value] }) =>
-        readonlyMapLink(
-          withArrayLengthConstraints(
-            ArraySchema(Tuple([key, value])).check(isUniqueKey()),
-            constraint?.minSize,
-            constraint?.maxSize
-          )
-        ),
-      toEquivalence: ([key, value]) => Equal.makeCompareMap(key, value),
-      toFormatter: ([key, value]) => (t) => {
-        const size = t.size
-        if (size === 0) {
-          return "ReadonlyMap(0) {}"
-        }
-        const entries = globalThis.Array.from(t.entries()).sort().map(([k, v]) => `${key(k)} => ${value(v)}`)
-        return `ReadonlyMap(${size}) { ${entries.join(", ")} }`
-      }
+      toEquivalence: ([key, value]) => Equal.makeCompareMap(key, value)
     }
   )
   return make(schema.ast, { key, value })
@@ -11363,8 +11323,7 @@ export function Graph<T extends Graph_.Kind, Node extends Constraint, Edge exten
           })
         ),
       toCodecArbitrary: ({ typeParameters: [node, edge] }) => graphToArbitrary(type, node, edge),
-      toEquivalence: ([node, edge]) => graphToEquivalence(node, edge),
-      toFormatter: () => globalThis.String
+      toEquivalence: ([node, edge]) => graphToEquivalence(node, edge)
     }
   )
   return make(schema.ast, { type, node, edge })
@@ -11463,15 +11422,7 @@ export function HashMap<Key extends Constraint, Value extends Constraint>(key: K
             constraint?.maxSize
           )
         ),
-      toEquivalence: ([key, value]) => Equal.makeCompareMap(key, value),
-      toFormatter: ([key, value]) => (t) => {
-        const size = HashMap_.size(t)
-        if (size === 0) {
-          return "HashMap(0) {}"
-        }
-        const entries = HashMap_.toEntries(t).sort().map(([k, v]) => `${key(k)} => ${value(v)}`)
-        return `HashMap(${size}) { ${entries.join(", ")} }`
-      }
+      toEquivalence: ([key, value]) => Equal.makeCompareMap(key, value)
     }
   )
   return make(schema.ast, { key, value })
@@ -11564,23 +11515,7 @@ export function ReadonlySet<Value extends Constraint>(value: Value): $ReadonlySe
       }),
       expected: "ReadonlySet",
       toCodec: ([value]) => readonlySetLink(ArraySchema(value)),
-      toCodecArbitrary: ({ constraint, typeParameters: [value] }) =>
-        readonlySetLink(
-          withArrayLengthConstraints(
-            ArraySchema(value).check(isUnique()),
-            constraint?.minSize,
-            constraint?.maxSize
-          )
-        ),
-      toEquivalence: ([value]) => Equal.makeCompareSet(value),
-      toFormatter: ([value]) => (t) => {
-        const size = t.size
-        if (size === 0) {
-          return "ReadonlySet(0) {}"
-        }
-        const values = globalThis.Array.from(t.values()).sort().map((v) => `${value(v)}`)
-        return `ReadonlySet(${size}) { ${values.join(", ")} }`
-      }
+      toEquivalence: ([value]) => Equal.makeCompareSet(value)
     }
   )
   return make(schema.ast, { value })
@@ -11681,15 +11616,7 @@ export function HashSet<Value extends Constraint>(value: Value): HashSet<Value> 
             constraint?.maxSize
           )
         ),
-      toEquivalence: ([value]) => Equal.makeCompareSet(value),
-      toFormatter: ([value]) => (t) => {
-        const size = HashSet_.size(t)
-        if (size === 0) {
-          return "HashSet(0) {}"
-        }
-        const values = globalThis.Array.from(t).sort().map((v) => `${value(v)}`)
-        return `HashSet(${size}) { ${values.join(", ")} }`
-      }
+      toEquivalence: ([value]) => Equal.makeCompareSet(value)
     }
   )
   return make(schema.ast, { value })
@@ -11797,15 +11724,7 @@ export function Chunk<Value extends Constraint>(value: Value): Chunk<Value> {
             constraint?.maxLength
           )
         ),
-      toEquivalence: ([value]) => Chunk_.makeEquivalence(value),
-      toFormatter: ([value]) => (t) => {
-        const size = Chunk_.size(t)
-        if (size === 0) {
-          return "Chunk(0) {}"
-        }
-        const values = globalThis.Array.from(t).sort().map((v) => `${value(v)}`)
-        return `Chunk(${size}) { ${values.join(", ")} }`
-      }
+      toEquivalence: ([value]) => Chunk_.makeEquivalence(value)
     }
   )
   return make(schema.ast, { value })
@@ -12230,7 +12149,6 @@ export const Duration: Duration = declare(
           }
         })
       ),
-    toFormatter: () => globalThis.String,
     toEquivalence: () => Duration_.Equivalence
   }
 )
@@ -12358,6 +12276,53 @@ export interface BigDecimal extends declare<BigDecimal_.BigDecimal> {
 }
 
 const BigDecimalString = String.annotate({ expected: "a string that will be decoded as a BigDecimal" })
+const arbitraryBigDecimalMaxScale = 20
+
+function bigIntArbitrarySchema(minimum: bigint | undefined, maximum: bigint | undefined): Codec<bigint> {
+  if (minimum !== undefined && maximum !== undefined) {
+    return BigInt.check(isBetweenBigInt({ minimum, maximum }))
+  }
+  if (minimum !== undefined) return BigInt.check(isGreaterThanOrEqualToBigInt(minimum))
+  if (maximum !== undefined) return BigInt.check(isLessThanOrEqualToBigInt(maximum))
+  return BigInt
+}
+
+function bigDecimalValueAtScale(value: BigDecimal_.BigDecimal, scale: number): bigint {
+  return value.value * globalThis.BigInt(10) ** globalThis.BigInt(scale - value.scale)
+}
+
+function bigDecimalArbitrarySchema(
+  constraint: Annotations.ToArbitrary.GenerationConstraint<BigDecimal_.BigDecimal> | undefined
+): Codec<{ readonly value: bigint; readonly scale: number }> {
+  if (constraint?.minimum === undefined && constraint?.maximum === undefined) {
+    return Struct({
+      value: BigInt,
+      scale: Int.check(isBetween({ minimum: 0, maximum: arbitraryBigDecimalMaxScale }))
+    })
+  }
+  const scale = Math.max(
+    arbitraryBigDecimalMaxScale,
+    constraint.minimum?.scale ?? 0,
+    constraint.maximum?.scale ?? 0,
+    constraint.exclusiveMinimum === true && constraint.minimum !== undefined ? constraint.minimum.scale + 1 : 0,
+    constraint.exclusiveMaximum === true && constraint.maximum !== undefined ? constraint.maximum.scale + 1 : 0
+  )
+  const minimum = constraint.minimum === undefined
+    ? undefined
+    : bigDecimalValueAtScale(constraint.minimum, scale) +
+      (constraint.exclusiveMinimum === true ? globalThis.BigInt(1) : globalThis.BigInt(0))
+  const maximum = constraint.maximum === undefined
+    ? undefined
+    : bigDecimalValueAtScale(constraint.maximum, scale) -
+      (constraint.exclusiveMaximum === true ? globalThis.BigInt(1) : globalThis.BigInt(0))
+  if (minimum !== undefined && maximum !== undefined && minimum > maximum) {
+    return Struct({
+      value: BigInt,
+      scale: Int.check(isBetween({ minimum: 0, maximum: arbitraryBigDecimalMaxScale }))
+    })
+  }
+  return Struct({ value: bigIntArbitrarySchema(minimum, maximum), scale: Literal(scale) })
+}
 
 /**
  * Schema for `BigDecimal` values.
@@ -12391,6 +12356,11 @@ export const BigDecimal: BigDecimal = declare(
       importDeclarations: [`import * as BigDecimal from "effect/BigDecimal"`]
     }),
     expected: "BigDecimal",
+    toCodecArbitrary: ({ constraint }) =>
+      linkDecoding<BigDecimal_.BigDecimal>()(
+        bigDecimalArbitrarySchema(constraint),
+        SchemaGetter.transform(({ scale, value }) => BigDecimal_.make(value, scale))
+      ),
     toCodecJson: () =>
       link<BigDecimal_.BigDecimal>()(
         BigDecimalString,
@@ -13450,6 +13420,51 @@ export const Uint8ArrayFromHex: Uint8ArrayFromHex = String.annotate({
   })
 )
 
+const arbitraryMinimumDateTimestamp = -8_640_000_000_000_000
+const arbitraryMaximumDateTimestamp = 8_640_000_000_000_000
+const arbitraryMinimumZonedDateTimeTimestamp = arbitraryMinimumDateTimestamp + 14 * 60 * 60 * 1000
+const arbitraryMaximumZonedDateTimeTimestamp = arbitraryMaximumDateTimestamp - 14 * 60 * 60 * 1000
+const arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000
+const arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000
+const arbitraryNamedTimeZones = [
+  "UTC",
+  "Europe/London",
+  "America/New_York",
+  "Asia/Tokyo",
+  "Australia/Sydney"
+] as const
+
+function dateTimeArbitraryBounds<T extends { readonly epochMilliseconds: number }>(
+  constraint: Annotations.ToArbitrary.GenerationConstraint<T> | undefined,
+  domainMinimum: number,
+  domainMaximum: number
+): readonly [minimum: number, maximum: number] {
+  const minimum = Math.max(
+    domainMinimum,
+    constraint?.minimum === undefined
+      ? domainMinimum
+      : constraint.minimum.epochMilliseconds + (constraint.exclusiveMinimum === true ? 1 : 0)
+  )
+  const maximum = Math.min(
+    domainMaximum,
+    constraint?.maximum === undefined
+      ? domainMaximum
+      : constraint.maximum.epochMilliseconds - (constraint.exclusiveMaximum === true ? 1 : 0)
+  )
+  return minimum <= maximum ? [minimum, maximum] : [domainMinimum, domainMaximum]
+}
+
+function dateTimeArbitraryInteger(minimum: number, maximum: number): Codec<number> {
+  return Int.check(isBetween({ minimum, maximum }))
+}
+
+function timeZoneArbitrarySchema(): Codec<number | string> {
+  return Union([
+    dateTimeArbitraryInteger(arbitraryMinimumTimeZoneOffset, arbitraryMaximumTimeZoneOffset),
+    Literals(arbitraryNamedTimeZones)
+  ])
+}
+
 /**
  * Type-level representation of {@link DateTimeUtc}.
  *
@@ -13494,6 +13509,17 @@ export const DateTimeUtc: DateTimeUtc = declare(
       importDeclarations: [`import * as DateTime from "effect/DateTime"`]
     }),
     expected: "DateTime.Utc",
+    toCodecArbitrary: ({ constraint }) => {
+      const [minimum, maximum] = dateTimeArbitraryBounds(
+        constraint,
+        arbitraryMinimumDateTimestamp,
+        arbitraryMaximumDateTimestamp
+      )
+      return linkDecoding<DateTime.Utc>()(
+        dateTimeArbitraryInteger(minimum, maximum),
+        SchemaGetter.transform(DateTime.makeUnsafe)
+      )
+    },
     toCodecJson: () =>
       link<DateTime.Utc>()(
         String,
@@ -13736,6 +13762,11 @@ export const TimeZoneNamed: TimeZoneNamed = declare(
       importDeclarations: [`import * as DateTime from "effect/DateTime"`]
     }),
     expected: "DateTime.TimeZone.Named",
+    toCodecArbitrary: () =>
+      linkDecoding<DateTime.TimeZone.Named>()(
+        Literals(arbitraryNamedTimeZones),
+        SchemaGetter.transform(DateTime.zoneMakeNamedUnsafe)
+      ),
     toCodecJson: () =>
       link<DateTime.TimeZone.Named>()(
         TimeZoneNamedString,
@@ -13831,6 +13862,13 @@ export const TimeZone: TimeZone = declare(
       importDeclarations: [`import * as DateTime from "effect/DateTime"`]
     }),
     expected: "DateTime.TimeZone",
+    toCodecArbitrary: () =>
+      linkDecoding<DateTime.TimeZone>()(
+        timeZoneArbitrarySchema(),
+        SchemaGetter.transform((value) =>
+          typeof value === "number" ? DateTime.zoneMakeOffset(value) : DateTime.zoneMakeNamedUnsafe(value)
+        )
+      ),
     toCodecJson: () =>
       link<DateTime.TimeZone>()(
         TimeZoneString,
@@ -13928,6 +13966,22 @@ export const DateTimeZoned: DateTimeZoned = declare(
       importDeclarations: [`import * as DateTime from "effect/DateTime"`]
     }),
     expected: "DateTime.Zoned",
+    toCodecArbitrary: ({ constraint }) => {
+      const [minimum, maximum] = dateTimeArbitraryBounds(
+        constraint,
+        arbitraryMinimumZonedDateTimeTimestamp,
+        arbitraryMaximumZonedDateTimeTimestamp
+      )
+      return linkDecoding<DateTime.Zoned>()(
+        Struct({
+          epochMilliseconds: dateTimeArbitraryInteger(minimum, maximum),
+          timeZone: timeZoneArbitrarySchema()
+        }),
+        SchemaGetter.transform(({ epochMilliseconds, timeZone }) =>
+          DateTime.makeZonedUnsafe(epochMilliseconds, { timeZone })
+        )
+      )
+    },
     toCodecJson: () =>
       link<DateTime.Zoned>()(
         DateTimeZonedString,
@@ -14622,6 +14676,100 @@ export function toFormatter<S extends Constraint>(schema: S, options?: {
         return () => "never"
       case "Void":
         return () => "void"
+      case "Declaration": {
+        const representation = (ast.annotations as Annotations.Declaration<any> | undefined)?.representation
+        if (representation === undefined || representation.payload !== null) return format
+        const typeParameters = ast.typeParameters.map(recur)
+        switch (representation.id) {
+          case "effect/schema/Option": {
+            if (typeParameters.length !== 1) return format
+            const [value] = typeParameters
+            return Option_.match({
+              onNone: () => "none()",
+              onSome: (t) => `some(${value(t)})`
+            })
+          }
+          case "effect/schema/Result": {
+            if (typeParameters.length !== 2) return format
+            const [success, failure] = typeParameters
+            return Result_.match({
+              onSuccess: (t) => `success(${success(t)})`,
+              onFailure: (t) => `failure(${failure(t)})`
+            })
+          }
+          case "effect/schema/CauseReason":
+            return typeParameters.length === 2
+              ? causeReasonToFormatter(typeParameters[0], typeParameters[1])
+              : format
+          case "effect/schema/Cause":
+            return typeParameters.length === 2 ? causeToFormatter(typeParameters[0], typeParameters[1]) : format
+          case "effect/schema/Exit": {
+            if (typeParameters.length !== 3) return format
+            const [value, error, defect] = typeParameters
+            const cause = causeToFormatter(error, defect)
+            return (exit: Exit_.Exit<unknown, unknown>) => {
+              switch (exit._tag) {
+                case "Success":
+                  return `Exit.Success(${value(exit.value)})`
+                case "Failure":
+                  return `Exit.Failure(${cause(exit.cause)})`
+              }
+            }
+          }
+          case "effect/schema/ReadonlyMap": {
+            if (typeParameters.length !== 2) return format
+            const [key, value] = typeParameters
+            return (map: globalThis.ReadonlyMap<unknown, unknown>) => {
+              const size = map.size
+              if (size === 0) return "ReadonlyMap(0) {}"
+              const entries = globalThis.Array.from(map.entries()).sort().map(([k, v]) => `${key(k)} => ${value(v)}`)
+              return `ReadonlyMap(${size}) { ${entries.join(", ")} }`
+            }
+          }
+          case "effect/schema/HashMap": {
+            if (typeParameters.length !== 2) return format
+            const [key, value] = typeParameters
+            return (map: HashMap_.HashMap<unknown, unknown>) => {
+              const size = HashMap_.size(map)
+              if (size === 0) return "HashMap(0) {}"
+              const entries = HashMap_.toEntries(map).sort().map(([k, v]) => `${key(k)} => ${value(v)}`)
+              return `HashMap(${size}) { ${entries.join(", ")} }`
+            }
+          }
+          case "effect/schema/ReadonlySet": {
+            if (typeParameters.length !== 1) return format
+            const [value] = typeParameters
+            return (set: globalThis.ReadonlySet<unknown>) => {
+              const size = set.size
+              if (size === 0) return "ReadonlySet(0) {}"
+              const values = globalThis.Array.from(set.values()).sort().map((item) => `${value(item)}`)
+              return `ReadonlySet(${size}) { ${values.join(", ")} }`
+            }
+          }
+          case "effect/schema/HashSet": {
+            if (typeParameters.length !== 1) return format
+            const [value] = typeParameters
+            return (set: HashSet_.HashSet<unknown>) => {
+              const size = HashSet_.size(set)
+              if (size === 0) return "HashSet(0) {}"
+              const values = globalThis.Array.from(set).sort().map((item) => `${value(item)}`)
+              return `HashSet(${size}) { ${values.join(", ")} }`
+            }
+          }
+          case "effect/schema/Chunk": {
+            if (typeParameters.length !== 1) return format
+            const [value] = typeParameters
+            return (chunk: Chunk_.Chunk<unknown>) => {
+              const size = Chunk_.size(chunk)
+              if (size === 0) return "Chunk(0) {}"
+              const values = globalThis.Array.from(chunk).sort().map((item) => `${value(item)}`)
+              return `Chunk(${size}) { ${values.join(", ")} }`
+            }
+          }
+          default:
+            return format
+        }
+      }
       case "Arrays": {
         const elements = ast.elements.map(recur)
         const rest = ast.rest.map(recur)

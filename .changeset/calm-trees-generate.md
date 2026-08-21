@@ -28,16 +28,22 @@ implement `Pipeable` for composition with data-last combinators.
 Add the experimental Schema `arbitraryConstraint` and `toCodecArbitrary` annotations and their
 `Schema.Annotations.ToArbitrary` types. Declarations can provide a Schema Link optimized for generation, while filters
 can contribute native semantic constraints. The callback receives decoded type parameters and normalized constraints.
-Map, Set, HashMap, HashSet, and Chunk provide declaration-local generation Links using public array checks, including
-the new `Schema.isUniqueKey` check for key-based Map uniqueness; the generic compiler contains no collection-specific
-dispatch. Efficient representations for Effect-owned JSON, RegExp, URL, Date, BigDecimal, date-time, time-zone, and
-byte-array declarations remain private to the Arbitrary compiler, keeping their generation sources and decoders out
-of production Schema bundles without exposing an arbitrary builder, registry, or second AST.
-Moving collection policy to the declarations reduces the generic `schema-toArbitrary` fixture by 0.20 KB gzip, adds
-0.08 KB to an Arbitrary fixture using all five collections, and adds 0.56 KB to a minimal production-only Schema
-fixture using all five. When the production fixture already retained the relevant cardinality checks, the increase was
-0.31 KB. Warm generation of 128 combined collection values measured 1.60 ms before and 1.63 ms after; the 1.16% delta
-was statistically inconclusive.
+The compiler owns efficient representations for common built-ins, including JSON, RegExp, URL, Date, byte arrays,
+ReadonlyMap, and ReadonlySet. Effect-specific HashMap, HashSet, Chunk, Graph, BigDecimal, and date-time declarations keep
+local generation Links, while declarations with productive canonical codecs require no arbitrary-specific annotation.
+`Schema.isUniqueKey` provides key-based Map uniqueness for explicit array representations.
+
+The same ownership policy applies to formatter derivation: formatters for common declarations live in the formatter
+compiler, while domain-specific and dynamically constructed declarations retain local `toFormatter` annotations.
+This keeps unused common formatter callbacks out of production Schema bundles.
+
+Against the previous layout, `schema-toArbitrary` decreases from 36.68 KB to 33.29 KB gzip and
+`arbitrary-combinators` decreases from 37.16 KB to 33.75 KB. `schema-toFormatter` increases from 18.92 KB to 19.53 KB
+because callers that explicitly derive a formatter now retain the common declaration handlers. Generic production
+fixtures remain unchanged; a production fixture using common declarations decreases from 20.35 KB to 19.61 KB, while
+one using the locally annotated BigDecimal and date-time declarations increases from 18.34 KB to 23.01 KB.
+The complete 31-scenario native Arbitrary comparison reports no statistically classified runtime regression; the five
+moved BigDecimal and date-time scenarios remain within measurement noise.
 
 Add `SchemaGetter.forbiddenEncoding`, a reusable getter for the encode side of decode-only Schema transformations.
 
