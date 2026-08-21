@@ -19,10 +19,9 @@ import * as Regexp from "./regexp.ts"
 type Constraint = Schema.Annotations.ToArbitrary.Constraint<any>
 type GenerationConstraint = Schema.Annotations.ToArbitrary.GenerationConstraint<any>
 
-interface ArrayOptions<in A> {
+interface ArrayOptions {
   readonly minLength?: number | undefined
   readonly maxLength?: number | undefined
-  readonly uniqueBy?: ((value: A) => unknown) | undefined
 }
 
 interface Checks {
@@ -297,9 +296,9 @@ function timeZoneSchema(): Schema.Codec<number | string> {
 
 function arraySchema<S extends Schema.Constraint>(
   item: S,
-  options?: ArrayOptions<S["Type"]> | undefined
+  options?: ArrayOptions | undefined
 ): Schema.$Array<S> {
-  const { maxLength, minLength, uniqueBy } = options ?? {}
+  const { maxLength, minLength } = options ?? {}
   let schema = Schema.Array(item)
   if (minLength !== undefined && maxLength !== undefined) {
     schema = schema.check(Schema.isLengthBetween(minLength, maxLength))
@@ -307,12 +306,6 @@ function arraySchema<S extends Schema.Constraint>(
     schema = schema.check(Schema.isMinLength(minLength))
   } else if (maxLength !== undefined) {
     schema = schema.check(Schema.isMaxLength(maxLength))
-  }
-  if (uniqueBy !== undefined) {
-    schema = schema.check(Schema.makeFilter(
-      (values) => values.every(makeUniqueAdderBy(uniqueBy)),
-      { arbitraryConstraint: { uniqueBy } }
-    ))
   }
   return schema
 }
@@ -400,17 +393,6 @@ function dateTimeZonedSchema(constraint: GenerationConstraint | undefined) {
 }
 
 const linkToArbitrary = Schema.linkDecoding
-
-function collectionLink(
-  ast: SchemaAST.Declaration,
-  typeParameters: ReadonlyArray<Schema.Constraint>,
-  source: Schema.Constraint
-): SchemaAST.Link | undefined {
-  const get = ast.annotations?.toCodec
-  if (typeof get !== "function") return undefined
-  const link = get(typeParameters)
-  return new SchemaAST.Link(source.ast, link.transformation)
-}
 
 function builtInDeclarationLink(
   ast: SchemaAST.Declaration,
@@ -503,44 +485,6 @@ function builtInDeclarationLink(
           )
         ) :
         undefined
-    case "effect/schema/ReadonlyMap":
-    case "effect/schema/HashMap": {
-      if (typeParameters.length !== 2) return undefined
-      const [key, value] = typeParameters
-      return collectionLink(
-        ast,
-        typeParameters,
-        arraySchema(Schema.Tuple([key, value]), {
-          minLength: constraint?.minSize,
-          maxLength: constraint?.maxSize,
-          uniqueBy: (entry) => entry[0]
-        })
-      )
-    }
-    case "effect/schema/ReadonlySet":
-    case "effect/schema/HashSet": {
-      if (typeParameters.length !== 1) return undefined
-      return collectionLink(
-        ast,
-        typeParameters,
-        arraySchema(typeParameters[0], {
-          minLength: constraint?.minSize,
-          maxLength: constraint?.maxSize,
-          uniqueBy: identity
-        })
-      )
-    }
-    case "effect/schema/Chunk":
-      return typeParameters.length === 1
-        ? collectionLink(
-          ast,
-          typeParameters,
-          arraySchema(typeParameters[0], {
-            minLength: constraint?.minLength,
-            maxLength: constraint?.maxLength
-          })
-        )
-        : undefined
     default:
       return undefined
   }

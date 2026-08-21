@@ -26,8 +26,9 @@ productivity problem. Do not add public cardinality vocabulary preemptively.
 
 ### Decoded collection and Declaration profiling
 
-Profile canonical collection Links and Declaration decoding only when a new runtime baseline identifies a regression.
-The current design deliberately keeps Arbitrary-specific machinery out of production Schema bundles.
+Profile collection generation Links and Declaration decoding only when a new runtime baseline identifies a regression.
+The current design keeps collection policy local to each declaration and removes collection dispatch from the generic
+compiler.
 
 ### Schema-scoped distribution customization
 

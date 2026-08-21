@@ -9495,6 +9495,56 @@ export const isUniqueReviver: SchemaRepresentation.FilterReviver<null> = Interna
   ({ annotations }) => isUnique(annotations)
 )
 
+/**
+ * Validates that all first elements in an array of key-value tuples are unique according to Effect equality.
+ *
+ * **Details**
+ *
+ * Arbitrary:
+ * During arbitrary generation, this projects each entry to its key for constructive uniqueness.
+ *
+ * JSON Schema:
+ * JSON Schema has no equivalent constraint, so this check is omitted from generated documents.
+ *
+ * @see {@link isUnique} for validating uniqueness of complete array elements
+ * @category validation
+ * @since 4.0.0
+ */
+export function isUniqueKey<Key, Value>(annotations?: Annotations.Filter) {
+  return makeFilter<ReadonlyArray<readonly [Key, Value]>>(
+    (input) => Arr.dedupe(input.map(([key]) => key)).length === input.length,
+    {
+      expected: "an array with unique keys",
+      representation: {
+        id: "effect/schema/isUniqueKey",
+        payload: null
+      },
+      toCode: () => ({ runtime: "Schema.isUniqueKey()" }),
+      arbitraryConstraint: {
+        uniqueBy: (entry: readonly [Key, Value]) => entry[0]
+      },
+      ...annotations
+    }
+  )
+}
+
+/**
+ * Reviver for persisted `isUniqueKey` checks.
+ *
+ * **When to use**
+ *
+ * Use when reconstructing documents that may contain checks created by {@link isUniqueKey}.
+ *
+ * @see {@link isUniqueKey} for creating the corresponding check
+ * @category validation
+ * @since 4.0.0
+ */
+export const isUniqueKeyReviver: SchemaRepresentation.FilterReviver<null> = InternalSchema.makeFilterReviver(
+  "effect/schema/isUniqueKey",
+  Null,
+  ({ annotations }) => isUniqueKey(annotations)
+)
+
 // -----------------------------------------------------------------------------
 // Built-in Schemas
 // -----------------------------------------------------------------------------
@@ -10867,6 +10917,69 @@ export const ExitReviver = InternalSchema.makeDeclarationReviver(
   }
 )
 
+function withArrayLengthConstraints<Item extends Constraint>(
+  self: $Array<Item>,
+  minimum: number | undefined,
+  maximum: number | undefined
+): $Array<Item> {
+  if (minimum !== undefined && maximum !== undefined) {
+    return self.check(isLengthBetween(minimum, maximum))
+  }
+  if (minimum !== undefined) return self.check(isMinLength(minimum))
+  if (maximum !== undefined) return self.check(isMaxLength(maximum))
+  return self
+}
+
+function readonlyMapLink<Key, Value>(entries: Schema<ReadonlyArray<readonly [Key, Value]>>) {
+  return link<globalThis.Map<Key, Value>>()(
+    entries,
+    SchemaTransformation.transform({
+      decode: (entries) => new globalThis.Map(entries),
+      encode: (map) => [...map.entries()]
+    })
+  )
+}
+
+function hashMapLink<Key, Value>(entries: Schema<ReadonlyArray<readonly [Key, Value]>>) {
+  return link<HashMap_.HashMap<Key, Value>>()(
+    entries,
+    SchemaTransformation.transform({
+      decode: HashMap_.fromIterable,
+      encode: HashMap_.toEntries
+    })
+  )
+}
+
+function readonlySetLink<Value>(values: Schema<ReadonlyArray<Value>>) {
+  return link<globalThis.Set<Value>>()(
+    values,
+    SchemaTransformation.transform({
+      decode: (values) => new globalThis.Set(values),
+      encode: (set) => [...set.values()]
+    })
+  )
+}
+
+function hashSetLink<Value>(values: Schema<ReadonlyArray<Value>>) {
+  return link<HashSet_.HashSet<Value>>()(
+    values,
+    SchemaTransformation.transform({
+      decode: HashSet_.fromIterable,
+      encode: Arr.fromIterable
+    })
+  )
+}
+
+function chunkLink<Value>(values: Schema<ReadonlyArray<Value>>) {
+  return link<Chunk_.Chunk<Value>>()(
+    values,
+    SchemaTransformation.transform({
+      decode: Chunk_.fromIterable,
+      encode: Arr.fromIterable
+    })
+  )
+}
+
 /**
  * Type-level representation returned by {@link ReadonlyMap}.
  *
@@ -10939,13 +11052,14 @@ export function ReadonlyMap<Key extends Constraint, Value extends Constraint>(
         Type: `globalThis.ReadonlyMap<${typeParameters[0].Type}, ${typeParameters[1].Type}>`
       }),
       expected: "ReadonlyMap",
-      toCodec: ([key, value]) =>
-        link<globalThis.Map<Key["Encoded"], Value["Encoded"]>>()(
-          ArraySchema(Tuple([key, value])),
-          SchemaTransformation.transform({
-            decode: (e) => new globalThis.Map(e),
-            encode: (map) => [...map.entries()]
-          })
+      toCodec: ([key, value]) => readonlyMapLink(ArraySchema(Tuple([key, value]))),
+      toCodecArbitrary: ({ constraint, typeParameters: [key, value] }) =>
+        readonlyMapLink(
+          withArrayLengthConstraints(
+            ArraySchema(Tuple([key, value])).check(isUniqueKey()),
+            constraint?.minSize,
+            constraint?.maxSize
+          )
         ),
       toEquivalence: ([key, value]) => Equal.makeCompareMap(key, value),
       toFormatter: ([key, value]) => (t) => {
@@ -11340,13 +11454,14 @@ export function HashMap<Key extends Constraint, Value extends Constraint>(key: K
         importDeclarations: [`import * as HashMap from "effect/HashMap"`]
       }),
       expected: "HashMap",
-      toCodec: ([key, value]) =>
-        link<HashMap_.HashMap<Key["Encoded"], Value["Encoded"]>>()(
-          ArraySchema(Tuple([key, value])),
-          SchemaTransformation.transform({
-            decode: HashMap_.fromIterable,
-            encode: HashMap_.toEntries
-          })
+      toCodec: ([key, value]) => hashMapLink(ArraySchema(Tuple([key, value]))),
+      toCodecArbitrary: ({ constraint, typeParameters: [key, value] }) =>
+        hashMapLink(
+          withArrayLengthConstraints(
+            ArraySchema(Tuple([key, value])).check(isUniqueKey()),
+            constraint?.minSize,
+            constraint?.maxSize
+          )
         ),
       toEquivalence: ([key, value]) => Equal.makeCompareMap(key, value),
       toFormatter: ([key, value]) => (t) => {
@@ -11448,13 +11563,14 @@ export function ReadonlySet<Value extends Constraint>(value: Value): $ReadonlySe
         Type: `globalThis.ReadonlySet<${typeParameters[0].Type}>`
       }),
       expected: "ReadonlySet",
-      toCodec: ([value]) =>
-        link<globalThis.Set<Value["Encoded"]>>()(
-          ArraySchema(value),
-          SchemaTransformation.transform({
-            decode: (e) => new globalThis.Set(e),
-            encode: (set) => [...set.values()]
-          })
+      toCodec: ([value]) => readonlySetLink(ArraySchema(value)),
+      toCodecArbitrary: ({ constraint, typeParameters: [value] }) =>
+        readonlySetLink(
+          withArrayLengthConstraints(
+            ArraySchema(value).check(isUnique()),
+            constraint?.minSize,
+            constraint?.maxSize
+          )
         ),
       toEquivalence: ([value]) => Equal.makeCompareSet(value),
       toFormatter: ([value]) => (t) => {
@@ -11556,13 +11672,14 @@ export function HashSet<Value extends Constraint>(value: Value): HashSet<Value> 
         Type: `HashSet.HashSet<${typeParameters[0].Type}>`
       }),
       expected: "HashSet",
-      toCodec: ([value]) =>
-        link<HashSet_.HashSet<Value["Encoded"]>>()(
-          ArraySchema(value),
-          SchemaTransformation.transform({
-            decode: HashSet_.fromIterable,
-            encode: Arr.fromIterable
-          })
+      toCodec: ([value]) => hashSetLink(ArraySchema(value)),
+      toCodecArbitrary: ({ constraint, typeParameters: [value] }) =>
+        hashSetLink(
+          withArrayLengthConstraints(
+            ArraySchema(value).check(isUnique()),
+            constraint?.minSize,
+            constraint?.maxSize
+          )
         ),
       toEquivalence: ([value]) => Equal.makeCompareSet(value),
       toFormatter: ([value]) => (t) => {
@@ -11671,13 +11788,14 @@ export function Chunk<Value extends Constraint>(value: Value): Chunk<Value> {
         Type: `Chunk.Chunk<${typeParameters[0].Type}>`
       }),
       expected: "Chunk",
-      toCodec: ([value]) =>
-        link<Chunk_.Chunk<Value["Encoded"]>>()(
-          ArraySchema(value),
-          SchemaTransformation.transform({
-            decode: Chunk_.fromIterable,
-            encode: Arr.fromIterable
-          })
+      toCodec: ([value]) => chunkLink(ArraySchema(value)),
+      toCodecArbitrary: ({ constraint, typeParameters: [value] }) =>
+        chunkLink(
+          withArrayLengthConstraints(
+            ArraySchema(value),
+            constraint?.minLength,
+            constraint?.maxLength
+          )
         ),
       toEquivalence: ([value]) => Chunk_.makeEquivalence(value),
       toFormatter: ([value]) => (t) => {

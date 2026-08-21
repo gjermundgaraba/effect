@@ -356,10 +356,11 @@ The callback also receives:
 - decoded `typeParameters` for parametric declarations;
 - normalized recognized `constraint` values for the declaration.
 
-Compiler-owned built-in representations, including the cardinality and uniqueness policies for Map, Set, HashMap,
-HashSet, and Chunk, remain private to Arbitrary. `Schema.Graph` keeps its explicit generation Link because its special
-representation is local to that declaration. Other Schema consumers do not retain the compiler-owned generation
-sources or decoders.
+Map, HashMap, Set, HashSet, and Chunk define declaration-local `toCodecArbitrary` Links. They reuse their existing
+collection transformations while giving the source array explicit length and uniqueness checks. Maps use
+`Schema.isUniqueKey()` to project entries to keys; sets use `Schema.isUnique()`. The generic declaration compiler
+therefore needs no collection-specific dispatch. Other Effect built-ins whose efficient generation representations
+would pull domain implementations into production Schema bundles remain compiler-owned.
 
 ## Using `@effect/vitest`
 
@@ -509,9 +510,10 @@ size even when the public types remain unchanged.
 - `toCodecArbitrary` returns a Schema `Link`. Its source is generated constructively, its decode may reject, and the
   original declaration remains authoritative. Invalid roots are bounded discards; invalid shrink nodes are omitted and
   valid descendants are promoted.
-- The callback receives decoded type parameters and normalized constraints. Compiler-owned built-in representations,
-  including Map, Set, HashMap, HashSet, and Chunk policies, stay private to Arbitrary. `Schema.Graph` keeps its explicit
-  declaration-local generation Link.
+- The callback receives decoded type parameters and normalized constraints. Collection declarations use explicit Links
+  whose source arrays carry length and uniqueness checks, so the compiler does not recognize Map, Set, HashMap,
+  HashSet, or Chunk specially. Other efficient built-in representations may remain compiler-owned when moving them to
+  Schema would increase production bundles.
 - The compiler may use `Order` while merging bounds, but removes it before passing the flattened constraint to a
   `toCodecArbitrary` callback. Link authors own the semantic compatibility of their representation; the original
   declaration checks turn incompatible outputs into bounded discards.
@@ -556,8 +558,9 @@ size even when the public types remain unchanged.
   remove optional/index entries, shrink values, then shrink generated keys while preserving key uniqueness. Struct,
   Record, JSON-object, and record-shaped `all` outputs participate in periodic null-prototype generation; arrays,
   tuples, declarations, and collection values do not.
-- Uniqueness is constructive and has bounded retries. A selector can project a Map entry to its key. Primitive values
-  use JavaScript Set semantics, while objects use Effect `Hash` and `Equal`.
+- Uniqueness is constructive and has bounded retries. `Schema.isUnique()` selects complete elements, while
+  `Schema.isUniqueKey()` projects Map entries to their keys. Both follow Effect equality; the generator uses equivalent
+  specialized tracking for primitive values and Effect `Hash` and `Equal` for objects.
 - Schema unions select uniformly among members affordable under the current recursive budget. During shrinking they first
   offer the earliest globally minimum-cost member when it is strictly cheaper than the selected member, then the
   selected member's own shrink tree. Lazy fallback generation uses an isolated PRNG state, so unrelated later product
