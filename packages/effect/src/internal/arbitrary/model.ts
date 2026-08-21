@@ -41,6 +41,7 @@ export interface GenerationState {
   readonly size: number
   readonly shrinks: boolean
   readonly biasFactor: number
+  readonly nullPrototype: boolean
   readonly random: GenerationRandom
   readonly budget: {
     remaining: number
@@ -442,6 +443,9 @@ export const randomInt = (state: GenerationState, minimum: number, maximum: numb
   }
   return Number(randomBigInt(state, BigInt(minimum), BigInt(maximum)))
 }
+
+/** @internal */
+export const makeObject = (nullPrototype: boolean): Record<PropertyKey, any> => nullPrototype ? Object.create(null) : {}
 
 /** @internal */
 export const randomLength = (state: GenerationState, minimum: number, maximum: number): number => {

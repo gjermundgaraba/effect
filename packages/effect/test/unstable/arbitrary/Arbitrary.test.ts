@@ -761,6 +761,66 @@ describe("Arbitrary", () => {
         assert.strictEqual(result._tag, "Passed")
       }))
 
+    it.effect("generates ordinary and null-prototype structural objects", () =>
+      Effect.gen(function*() {
+        const schema = Schema.Struct({ value: Schema.Int })
+        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(schema), {
+          count: 512,
+          maxDiscards: 0,
+          seed: "object-prototypes"
+        })
+        const prototypes = new Set(values.map(Object.getPrototypeOf))
+
+        assert.isTrue(values.every(Schema.is(schema)))
+        assert.isTrue(prototypes.has(Object.prototype))
+        assert.isTrue(prototypes.has(null))
+      }))
+
+    it.effect("preserves special Record keys with null-prototype objects", () =>
+      Effect.gen(function*() {
+        const schema = Schema.Record(Schema.Literal("__proto__"), Schema.Literal("value"))
+        const values = yield* Arbitrary.sampleEffect(Arbitrary.schema(schema), {
+          count: 512,
+          maxDiscards: 0,
+          seed: "record-object-prototypes"
+        })
+
+        assert.isTrue(values.every(Schema.is(schema)))
+        assert.isTrue(values.some((value) => Object.getPrototypeOf(value) === null))
+        assert.isTrue(values.every((value) => Object.hasOwn(value, "__proto__") && value.__proto__ === "value"))
+      }))
+
+    it.effect("preserves null prototypes while shrinking and replaying", () =>
+      Effect.gen(function*() {
+        const schema = Schema.Struct({
+          value: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))
+        })
+        const arbitrary = Arbitrary.schema(schema)
+        const property = (value: typeof schema.Type) => Object.getPrototypeOf(value) !== null
+        const result = yield* Arbitrary.checkEffect(arbitrary, property, {
+          runs: 100,
+          maxDiscards: 0,
+          seed: "null-prototype-shrink",
+          size: 100
+        })
+
+        assert.strictEqual(result._tag, "Falsified")
+        if (result._tag === "Falsified") {
+          assert.strictEqual(Object.getPrototypeOf(result.initialInput), null)
+          assert.strictEqual(Object.getPrototypeOf(result.shrunkInput), null)
+          assert.isTrue(Schema.is(schema)(result.shrunkInput))
+          const replayed = yield* Arbitrary.checkEffect(arbitrary, property, { replay: result.replay })
+          assert.strictEqual(replayed._tag, "Falsified")
+          if (replayed._tag === "Falsified") {
+            assert.deepStrictEqual(replayed.initialInput, result.initialInput)
+            assert.deepStrictEqual(replayed.shrunkInput, result.shrunkInput)
+            assert.deepStrictEqual(replayed.failure, result.failure)
+            assert.strictEqual(replayed.shrinks, result.shrinks)
+            assert.strictEqual(replayed.replay, result.replay)
+          }
+        }
+      }))
+
     it.effect("injects the approved JavaScript String edge corpus", () =>
       Effect.gen(function*() {
         const corpus = [
@@ -833,7 +893,9 @@ describe("Arbitrary", () => {
         })
         assert.isTrue(objects.some((value) => Object.keys(value).length > 3))
         assert.isTrue(objects.flatMap((value) => Object.keys(value)).some((key) => !/^key\d+$/.test(key)))
-        assert.isTrue(objects.every((value) => Object.getPrototypeOf(value) === Object.prototype))
+        const prototypes = new Set(objects.map(Object.getPrototypeOf))
+        assert.isTrue(prototypes.has(Object.prototype))
+        assert.isTrue(prototypes.has(null))
       }))
 
     it.effect("targets IEEE-754 edge cases while preserving intermediate values", () =>
@@ -2557,11 +2619,12 @@ describe("Arbitrary", () => {
           ["__proto__", Arbitrary.schema(Schema.Literal("value"))]
         ]) as Record<"__proto__", Arbitrary.Arbitrary<"value">>
         const arbitrary = Arbitrary.all(input)
-        const [value] = yield* Arbitrary.sampleEffect(arbitrary, { count: 1, seed: "all-proto" })
+        const values = yield* Arbitrary.sampleEffect(arbitrary, { count: 512, seed: "all-proto" })
+        const prototypes = new Set(values.map(Object.getPrototypeOf))
 
-        assert.isTrue(Object.prototype.hasOwnProperty.call(value, "__proto__"))
-        assert.strictEqual(value["__proto__"], "value")
-        assert.strictEqual(Object.getPrototypeOf(value), Object.prototype)
+        assert.isTrue(values.every((value) => Object.hasOwn(value, "__proto__") && value.__proto__ === "value"))
+        assert.isTrue(prototypes.has(Object.prototype))
+        assert.isTrue(prototypes.has(null))
       }))
   })
 

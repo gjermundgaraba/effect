@@ -646,10 +646,11 @@ function normalizePropertyKeySample(sample: Model.Sample<any>): Model.Sample<Pro
 function objectSample(
   entries: ReadonlyArray<ObjectEntry>,
   minimum: number,
+  nullPrototype: boolean,
   shrinks = true
 ): Model.Sample<Record<PropertyKey, any>> {
   const make = (entries: ReadonlyArray<ObjectEntry>) => {
-    const out: Record<PropertyKey, any> = {}
+    const out = Model.makeObject(nullPrototype)
     for (const entry of entries) InternalRecord.assignProperty(out, entry.key, entry.sample.value)
     return out
   }
@@ -663,7 +664,7 @@ function objectSample(
           (attempt) =>
             Model.mapAttempt(
               attempt,
-              (sample) => objectSample(replaceAt(entries, index, { ...entry, sample }), minimum)
+              (sample) => objectSample(replaceAt(entries, index, { ...entry, sample }), minimum, nullPrototype)
             )
         )
       ]
@@ -686,7 +687,8 @@ function objectSample(
           (keySample) =>
             objectSample(
               replaceAt(entries, index, { ...entry, key: keySample.value, keySample }),
-              minimum
+              minimum,
+              nullPrototype
             )
         )
     )]
@@ -695,7 +697,7 @@ function objectSample(
     ? []
     : entries.flatMap((entry, index) =>
       entry.removable
-        ? [() => objectSample(entries.slice(0, index).concat(entries.slice(index + 1)), minimum)]
+        ? [() => objectSample(entries.slice(0, index).concat(entries.slice(index + 1)), minimum, nullPrototype)]
         : []
     )
   const descendantPulls = [...childPulls, ...keyPulls]
@@ -735,7 +737,8 @@ const generateRequiredObjectValues = (
     readonly property: { readonly name: PropertyKey }
     readonly compiled: Model.Compiled<any>
   }>,
-  state: Model.GenerationState
+  state: Model.GenerationState,
+  nullPrototype: boolean
 ): Model.Generation<Record<PropertyKey, any>> => {
   let reserved = 0
   let recursive: Array<number> | undefined
@@ -774,7 +777,7 @@ const generateRequiredObjectValues = (
         return Model.toEffectGeneration(loop())
       })
     }
-    const out: Record<PropertyKey, any> = {}
+    const out = Model.makeObject(nullPrototype)
     for (let index = 0; index < properties.length; index++) {
       InternalRecord.assignProperty(out, properties[index].property.name, values[index])
     }
@@ -1723,7 +1726,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
       },
       (state) => {
         if (!state.shrinks && optional.length === 0 && indexes.length === 0) {
-          return generateRequiredObjectValues(required, state)
+          return generateRequiredObjectValues(required, state, state.nullPrototype)
         }
         const currentMaximum = Math.max(minimum, required.length, state.size)
         const upper = maximum === undefined ? currentMaximum : Math.min(maximum, currentMaximum)
@@ -1766,7 +1769,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
               removable: named[index].optional
             }))
             if (indexCount === 0) {
-              return objectSample(entries, minimum, state.shrinks)
+              return objectSample(entries, minimum, state.nullPrototype, state.shrinks)
             }
             return Effect.gen(function*() {
               for (let position = 0; position < indexCount; position++) {
@@ -1803,7 +1806,7 @@ export function compile<S extends Schema.Constraint>(schema: S): Model.Compiled<
                 if (value._tag === "Discarded") return Model.discarded
                 entries.push({ key: keySample.value, keySample, sample: value, removable: true })
               }
-              return objectSample(entries, minimum, state.shrinks)
+              return objectSample(entries, minimum, state.nullPrototype, state.shrinks)
             })
           }
         )

@@ -88,6 +88,11 @@ Members share one recursion budget and are generated in a randomized internal or
 tuple position or record key. Shrinking changes one member at a time. Empty tuples and records generate their matching
 empty value.
 
+Record results from `all`, and object values derived through `Schema.Struct`, `Schema.Record`, and `Schema.Json`,
+periodically use a null prototype to expose code that accidentally depends on inherited object members. Prefer
+`Object.hasOwn(value, key)` to calling inherited methods on generated values. The chosen prototype is preserved while
+shrinking and replaying a value.
+
 Use `flatMap` when the domain or shape of one value depends on another generated value. Precompile finite dependent
 Arbitraries when possible, because deriving a Schema inside the callback repeats that derivation whenever the callback
 is evaluated:
@@ -530,6 +535,9 @@ size even when the public types remain unchanged.
 - The runner resolves one master seed, hashes its type and value, and derives an independent xoshiro128** state from
   `(seed, attempt)`. Replay can therefore jump directly to an attempt without executing earlier attempts, and property
   use of Effect `Random` cannot perturb generation.
+- Null-prototype objects are enabled as a deterministic edge mode for periodic generation attempts. Selecting this mode
+  does not consume the generation PRNG, so adding prototype coverage does not perturb the attempt's structural choices.
+  Every structural object in that attempt uses the same mode, and its shrink descendants retain it.
 - Integer and BigInt ranges use exact rejection sampling. Numeric generation includes a run-dependent boundary bias;
   IEEE-754 numbers use a monotone bit index so signed zero, subnormal values, infinities, and NaN can participate in
   generation and shrinking when allowed. Supported `Order.Number` bounds retain NaN exactly when it satisfies the
@@ -545,7 +553,9 @@ size even when the public types remain unchanged.
 - Arrays remove optional or repeated structure before shrinking elements. Objects select optional properties without
   favoring their declaration position. If recursive costs make the selected subset unaffordable, generation uses the
   minimum-cost subset satisfying the property minimum rather than discarding an otherwise inhabitable object. Objects
-  remove optional/index entries, shrink values, then shrink generated keys while preserving key uniqueness.
+  remove optional/index entries, shrink values, then shrink generated keys while preserving key uniqueness. Struct,
+  Record, JSON-object, and record-shaped `all` outputs participate in periodic null-prototype generation; arrays,
+  tuples, declarations, and collection values do not.
 - Uniqueness is constructive and has bounded retries. A selector can project a Map entry to its key. Primitive values
   use JavaScript Set semantics, while objects use Effect `Hash` and `Equal`.
 - Schema unions select uniformly among members affordable under the current recursive budget. During shrinking they first

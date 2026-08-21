@@ -172,17 +172,20 @@ const generateAttemptRaw = <A>(
   attempt: number,
   size: number,
   shrinks: boolean
-): Model.Generation<A> =>
-  generator.generate({
+): Model.Generation<A> => {
+  const biasFactor = 2 + Math.floor(Math.log10(attempt + 1))
+  return generator.generate({
     size,
     shrinks,
     // This is fast-check v4.9.0's run-dependent numeric bias schedule (MIT). It makes short checks edge-heavy while
     // progressively dedicating more attempts to the complete domain, without becoming part of the public API.
     // https://github.com/dubzzz/fast-check/blob/v4.9.0/packages/fast-check/src/check/property/IRawProperty.ts#L92-L95
-    biasFactor: 2 + Math.floor(Math.log10(attempt + 1)),
+    biasFactor,
+    nullPrototype: (attempt + 1) % (biasFactor * 4) === 0,
     random: makeAttemptRandom(seed, attempt),
     budget: { remaining: generator.minCost + size }
   })
+}
 
 const generateAttempt = <A>(
   generator: Model.Generator<A>,
@@ -270,7 +273,7 @@ export function all(
           if (samples === undefined) return Model.discarded
           return Model.productSample(samples, (samples) => {
             if (keys === undefined) return samples.map((sample) => sample.value)
-            const out: Record<string, any> = {}
+            const out = Model.makeObject(state.nullPrototype)
             for (let index = 0; index < keys.length; index++) {
               InternalRecord.assignProperty(out, keys[index], samples[index].value)
             }
@@ -291,6 +294,7 @@ function makeGenerationState(
     size: state.size,
     shrinks: state.shrinks,
     biasFactor: state.biasFactor,
+    nullPrototype: state.nullPrototype,
     random,
     budget: { remaining }
   }

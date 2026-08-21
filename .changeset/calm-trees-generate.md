@@ -12,6 +12,9 @@ not provide one. `Arbitrary.isArbitrary` identifies values through the module's 
 retain `NaN` when it is accepted by their supported `Order.Number` bounds. Union derivation validates `oneOf`
 exclusivity and isolates lazy cross-member shrinking from unrelated random generation. Object derivation keeps
 optional-property selection constructive when candidate fields have different recursive costs.
+Struct, Record, JSON-object, and record-shaped `Arbitrary.all` outputs periodically use a null prototype as an edge
+case, preserving that prototype throughout shrinking and replay without perturbing structural PRNG choices. The change
+adds 0.01–0.03 KB gzip to representative Arbitrary fixtures and leaves production-only bundle sentinels unchanged.
 
 Add `Arbitrary.map`, `Arbitrary.flatMap`, `Arbitrary.filter`, `Arbitrary.filterMap`, and `Arbitrary.all` for composing
 derived Arbitraries without exposing a second catalog of primitive constructors. Filtering remains bounded and
@@ -64,8 +67,8 @@ divided by Native latency, so higher is better.
 
 | Scenario                            | fast-check |  Native | Native speedup |
 | ----------------------------------- | ---------: | ------: | -------------: |
-| 32 recursive samples                |     150 µs |  104 µs |          1.45x |
-| 128 optional Struct samples         |     244 µs | 82.3 µs |          3.01x |
+| 32 recursive samples                |     150 µs |  103 µs |          1.45x |
+| 128 optional Struct samples         |     244 µs | 86.0 µs |          2.84x |
 | 128 constrained strings             |     742 µs | 49.7 µs |         14.86x |
 | RegExp derivation and first sample   |    13.4 ms | 30.8 µs |        429.02x |
 | 64 RegExp strings                    |     595 µs |  919 µs |          0.64x |
@@ -86,7 +89,7 @@ divided by Native latency, so higher is better.
 | 128 `filterMap` samples             |    75.7 µs | 31.5 µs |          2.40x |
 | Filtered failure and shrinking      |    12.7 µs | 7.71 µs |          1.66x |
 | 128 `all` tuple samples             |    43.5 µs | 18.5 µs |          2.35x |
-| 128 `all` record samples            |    81.0 µs | 30.0 µs |          2.70x |
+| 128 `all` record samples            |    81.0 µs | 30.4 µs |          2.66x |
 | 128 dependent `flatMap` samples     |     125 µs | 67.2 µs |          1.86x |
 | `flatMap` failure and shrinking     |    20.1 µs | 6.71 µs |          2.99x |
 | Replay `flatMap` shrink path        |    14.3 µs | 6.57 µs |          2.17x |
